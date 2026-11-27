@@ -4,32 +4,29 @@ import { Routes, Route } from "react-router-dom";
 /* MAIN PAGES */
 import Home from "./pages/Home";
 import About from "./pages/About";
-import Tariff from "./pages/Tariff";
+import CalculatePage from "./pages/CalculatePage";
 import Contact from "./pages/Contact";
+import SuccessPage from "./pages/SuccessPage";
+import BookingHistory from "./pages/BookingHistory";
+import ProfilePage from "./pages/ProfilePage";
+import InvoicePage from "./pages/InvoicePage";
+import RatingPage from "./pages/RatingPage";
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminDrivers from "./pages/AdminDrivers";
+import PaymentPage from "./pages/PaymentPage";
+import PaymentSuccessPage from "./pages/PaymentSuccessPage";
+import DriverDashboard from "./pages/DriverDashboard";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import AdminBookings from "./pages/AdminBookings";
+import AdminRevenue from "./pages/AdminRevenue";
+import AdminRoutePricing from "./pages/AdminRoutePricing";
+import AdminCustomers from "./pages/AdminCustomers";
+import AdminPayments from "./pages/AdminPayments";
+import AdminCoupons from "./pages/AdminCoupons";
+import DriverEarnings from "./pages/DriverEarnings";
 
-/* AUTH */
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
-import OtpLogin from "./pages/auth/OtpLogin";
 
-/* CUSTOMER */
-import BookingHistory from "./pages/customer/BookingHistory";
-import InvoicePage from "./pages/customer/InvoicePage";
-import Profile from "./pages/customer/Profile";
-
-/* DRIVER */
-import DriverDashboard from "./pages/driver/DriverDashboard";
-import DriverTrips from "./pages/driver/DriverTrips";
-import DriverEarnings from "./pages/driver/DriverEarnings";
-import DriverProfile from "./pages/driver/DriverProfile";
-
-/* ADMIN */
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import ManageDrivers from "./pages/admin/ManageDrivers";
-import ManageBookings from "./pages/admin/ManageBookings";
-import ManageUsers from "./pages/admin/ManageUsers";
-import RevenueAnalytics from "./pages/admin/RevenueAnalytics";
-import RoutePricing from "./pages/admin/RoutePricing";
 
 function RoutesPage() {
   return (
@@ -38,35 +35,45 @@ function RoutesPage() {
       {/* PUBLIC */}
       <Route path="/" element={<Home />} />
       <Route path="/about" element={<About />} />
-      <Route path="/tariff" element={<Tariff />} />
+      
       <Route path="/contact" element={<Contact />} />
+      
+       <Route path="/calculate" element={<CalculatePage />} />
+       <Route path="/success" element={<SuccessPage />} />
 
-      {/* AUTH */}
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/otp-login" element={<OtpLogin />} />
+       
 
       {/* CUSTOMER */}
-      <Route path="/my-bookings" element={<BookingHistory />} />
-      <Route path="/invoice" element={<InvoicePage />} />
-      <Route path="/profile" element={<Profile />} />
+      
+  
+      
 
-      {/* DRIVER */}
-      <Route path="/driver/dashboard" element={<DriverDashboard />} />
-      <Route path="/driver/trips" element={<DriverTrips />} />
-      <Route path="/driver/earnings" element={<DriverEarnings />} />
-      <Route path="/driver/profile" element={<DriverProfile />} />
 
       {/* ADMIN */}
+      
+      <Route path="/booking-history" element={<BookingHistory />} />
+      <Route path="/profile"element={<ProfilePage />}/>
+      <Route path="/invoice" element={<InvoicePage />} />
+      <Route path="/rating" element={<RatingPage />} />
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
-      <Route path="/admin/drivers" element={<ManageDrivers />} />
-      <Route path="/admin/bookings" element={<ManageBookings />} />
-      <Route path="/admin/users" element={<ManageUsers />} />
-      <Route path="/admin/revenue" element={<RevenueAnalytics />} />
-      <Route path="/admin/routes" element={<RoutePricing />} />
+      <Route path="/admin/drivers" element={<AdminDrivers />} />
+      <Route path="/payment" element={<PaymentPage />} />
+      <Route path="/payment-success" element={<PaymentSuccessPage />} /> 
+      <Route path="/driver/dashboard" element={<DriverDashboard />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/admin/bookings" element={<AdminBookings />} />
+      <Route path="/admin/revenue" element={<AdminRevenue />} />
+      <Route path="/admin/routes" element={<AdminRoutePricing />} />
+      <Route path="/admin/customers" element={<AdminCustomers />} />
+      <Route path="/admin/payments" element={<AdminPayments />} /> 
+      <Route path="/admin/coupons" element={<AdminCoupons />} />
+      <Route path="/driver/earnings" element={<DriverEarnings />} />
+
 
       {/* 404 */}
       <Route path="*" element={<h2>Page Not Found</h2>} />
+
 
     </Routes>
   );

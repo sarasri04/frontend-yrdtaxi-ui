@@ -1,9 +1,9 @@
 export const pricePerKm = {
 
-SEDAN:14,
-ETIOS:15,
-SUV:19,
-INNOVA:20
+SWIFT:15,
+DIZRE:17,
+SUV:20,
+ERTIGA:22
 
 }
 

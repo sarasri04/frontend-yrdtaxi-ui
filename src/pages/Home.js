@@ -3,8 +3,17 @@ import HeroSection from "../components/HeroSection";
 import BookingSection from "../components/BookingSection";
 import Features from "../components/Features";
 import Tariffs from "../components/Tariffs";
+import { useTranslation } from "react-i18next";
+
+
+import RoutesSection from "../components/RoutesSection";
+
 
 function Home() {
+
+   const { t } = useTranslation();
+
+   
   return (
     <div id="home">
 
@@ -19,6 +28,8 @@ function Home() {
 
       {/* 4. Our Fleet & Tariffs */}
       <Tariffs />
+
+      <RoutesSection />
 
     </div>
   );

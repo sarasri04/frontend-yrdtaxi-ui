@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API = "http://localhost:8080/api/routes";
+const API = "http://localhost:8081/api/routes";
 
 export const getRoutes = () => {
   return axios.get(API);

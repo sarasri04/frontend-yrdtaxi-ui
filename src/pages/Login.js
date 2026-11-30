@@ -1,60 +1,65 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import "../styles/pages.css";
+import {
+  API_BASE,
+  getErrorMessage,
+  getRole,
+  homeForRole,
+  isLoggedIn,
+  saveSession,
+} from "../services/auth";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const sessionExpired =
+    new URLSearchParams(location.search).get("expired") === "1";
+
+  // Already logged in → go to the role's home page.
+  if (isLoggedIn()) {
+    return <Navigate to={homeForRole(getRole())} replace />;
+  }
 
   const loginUser = async (e) => {
     e.preventDefault();
 
+    if (loading) return;
+
+    setLoading(true);
+    setError("");
+
     try {
-      const res = await axios.post(
-        "http://localhost:8081/api/auth/login",
-        {
-          email,
-          password,
-        }
-      );
+      const res = await axios.post(`${API_BASE}/api/auth/login`, {
+        email: email.trim(),
+        password,
+      });
 
-      // Save JWT token (if returned)
-      if (res.data.token) {
-        localStorage.setItem("token", res.data.token);
+      if (!res.data?.role) {
+        setError("Login failed: server did not return a user role.");
+        return;
       }
 
-      // Save role
-      localStorage.setItem("role", res.data.role);
+      saveSession(res.data);
 
-      // Save user info
-      localStorage.setItem("user", JSON.stringify(res.data));
+      // Return to the protected page the user originally asked for.
+      // If their role can't access it, ProtectedRoute sends them home.
+      const from = location.state?.from?.pathname;
+      const home = homeForRole(res.data.role);
 
-      alert("Login Successful ✅");
-
-      switch (res.data.role) {
-        case "ADMIN":
-          navigate("/admin/dashboard");
-          break;
-
-        case "DRIVER":
-          navigate("/driver/dashboard");
-          break;
-
-        default:
-          navigate("/");
-      }
-
-    } catch (error) {
-      console.error(error);
-
-      if (error.response?.data) {
-        alert(error.response.data);
-      } else {
-        alert("Login Failed");
-      }
+      navigate(from && from !== "/login" ? from : home, { replace: true });
+    } catch (err) {
+      console.error(err);
+      setError(getErrorMessage(err, "Invalid email or password."));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -63,22 +68,30 @@ function Login() {
       <div className="fare-summary-card">
 
         <img
+          src="/logo.png"
+          className="login-logo"
+          alt="YRD TAXI"
+        />
 
-src="/logo.png"
+        <h2>Welcome to YRD TAXI</h2>
 
-className="login-logo"
+        {sessionExpired && !error && (
+          <p style={{ color: "#d97706" }}>
+            Your session has expired. Please log in again.
+          </p>
+        )}
 
-alt="YRD TAXI"
-
-/>
-
-<h2>Welcome to YRD TAXI</h2>
-        
+        {error && (
+          <p role="alert" style={{ color: "#dc2626" }}>
+            {error}
+          </p>
+        )}
 
         <form onSubmit={loginUser}>
           <input
             type="email"
             placeholder="Email"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -89,6 +102,7 @@ alt="YRD TAXI"
           <input
             type="password"
             placeholder="Password"
+            autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -99,10 +113,15 @@ alt="YRD TAXI"
           <button
             className="confirm-booking-btn"
             type="submit"
+            disabled={loading}
           >
-            Login
+            {loading ? "Logging in..." : "Login"}
           </button>
         </form>
+
+        <p>
+          New to YRD TAXI? <Link to="/register">Create an account</Link>
+        </p>
       </div>
     </div>
   );

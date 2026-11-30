@@ -314,6 +314,25 @@
   margin-bottom: 20px;
 }
 
+/* Logo on Login / Register cards (source image is 1254x1254) */
+.login-logo {
+  display: block;
+  width: 140px;
+  height: 140px;
+  max-width: 100%;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 6px 20px rgba(255, 152, 0, 0.35);
+}
+
+@media (max-width: 480px) {
+  .login-logo {
+    width: 110px;
+    height: 110px;
+  }
+}
+
 .fare-detail-row {
   display: flex;
   justify-content: space-between;

@@ -2,7 +2,7 @@ import React, { useState, useContext } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import "../styles/header.css";
 import { ThemeContext } from "../context/ThemeContext";
-import { useTranslation } from "react-i18next";
+import { clearSession, getRole, isLoggedIn as checkLoggedIn } from "../services/auth";
 
 
 
@@ -13,14 +13,14 @@ function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const token = localStorage.getItem("token");
-  const isLoggedIn = !!token;
+  const isLoggedIn = checkLoggedIn();
 
   const { theme, toggleTheme } = useContext(ThemeContext);
-  
-  
+
+
   const [animateLogo, setAnimateLogo] = useState(false);
-  const userRole = localStorage.getItem("role") || "CUSTOMER";
+  const userRole = isLoggedIn ? getRole() : null;
+  const canSeeCustomerPages = userRole === "CUSTOMER" || userRole === "ADMIN";
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -65,10 +65,9 @@ function Header() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("role");
-    localStorage.removeItem("token");
+    clearSession();
     closeMenu();
-    navigate("/login");
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -139,7 +138,7 @@ function Header() {
     </li>
 
     <li>
-      <Link to="/driver/profile" onClick={closeMenu}>
+      <Link to="/profile" onClick={closeMenu}>
         Driver Profile
       </Link>
     </li>
@@ -200,9 +199,13 @@ function Header() {
            
            {!isLoggedIn ? (
   <>
-    
+    <li>
+      <Link to="/login" onClick={closeMenu}>Login</Link>
+    </li>
 
-  
+    <li>
+      <Link to="/register" onClick={closeMenu}>Register</Link>
+    </li>
   </>
 ) : (
   <li>
@@ -277,36 +280,46 @@ function Header() {
         🚖 Tariff
       </a>
 
-      <Link to="/booking-history" onClick={closeMenu}>
-        📖 Booking History
-      </Link>
+      {canSeeCustomerPages && (
+        <>
+          <Link to="/booking-history" onClick={closeMenu}>
+            📖 Booking History
+          </Link>
 
-      <Link to="/profile" onClick={closeMenu}>
-        👤 Profile
-      </Link>
+          <Link to="/invoice" onClick={closeMenu}>
+            🧾 Invoice
+          </Link>
+        </>
+      )}
 
-      <Link to="/invoice" onClick={closeMenu}>
-        🧾 Invoice
-      </Link>
+      {isLoggedIn && (
+        <Link to="/profile" onClick={closeMenu}>
+          👤 Profile
+        </Link>
+      )}
 
       <Link to="/contact" onClick={closeMenu}>
         📞 Contact
       </Link>
 
-      <Link to="/register" onClick={closeMenu}>
-        📝 Register
-      </Link>
+      {!isLoggedIn ? (
+        <>
+          <Link to="/register" onClick={closeMenu}>
+            📝 Register
+          </Link>
 
-      <Link to="/login" onClick={closeMenu}>
-        🔐 Login
-      </Link>
-
-      <button
-        className="sidebar-logout"
-        onClick={handleLogout}
-      >
-        🚪 Logout
-      </button>
+          <Link to="/login" onClick={closeMenu}>
+            🔐 Login
+          </Link>
+        </>
+      ) : (
+        <button
+          className="sidebar-logout"
+          onClick={handleLogout}
+        >
+          🚪 Logout
+        </button>
+      )}
 
       <hr />
 

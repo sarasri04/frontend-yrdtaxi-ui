@@ -1,9 +1,9 @@
 import React from "react";
+import { getUser } from "../services/auth";
 
 function ProfilePage() {
-  const customer = JSON.parse(
-    localStorage.getItem("customer")
-  );
+  // "user" is the login response saved by Login.js.
+  const customer = getUser();
 
   return (
     <div className="profile-page">
@@ -15,11 +15,15 @@ function ProfilePage() {
       </p>
 
       <p>
-        <strong>Mobile:</strong> {customer?.mobile}
+        <strong>Mobile:</strong> {customer?.mobile || customer?.phone || "-"}
       </p>
 
       <p>
         <strong>Email:</strong> {customer?.email}
+      </p>
+
+      <p>
+        <strong>Role:</strong> {customer?.role}
       </p>
 
     </div>

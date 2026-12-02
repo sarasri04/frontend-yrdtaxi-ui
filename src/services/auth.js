@@ -1,3 +1,4 @@
+
 import axios from "axios";
 
 export const API_BASE =
@@ -23,37 +24,61 @@ export const getUser = () => {
   }
 };
 
-// Returns true when the token is a JWT whose "exp" claim has passed.
-// Non-JWT tokens are treated as valid; the backend decides.
+const isValidRole = (role) =>
+  Object.values(ROLES).includes(role);
+
 const isTokenExpired = (token) => {
   try {
     const payload = token.split(".")[1];
-    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    if (!payload) return false;
+
+    const base64 = payload
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+
+    const json = atob(base64);
     const { exp } = JSON.parse(json);
-    return typeof exp === "number" && exp * 1000 < Date.now();
+
+    return typeof exp === "number" && exp * 1000 <= Date.now();
   } catch {
+    // Backend remains responsible for validating the token.
     return false;
   }
 };
 
 export const isLoggedIn = () => {
   const token = getToken();
+  const role = getRole();
 
-  if (token && isTokenExpired(token)) {
+  if (!token || !isValidRole(role)) {
     clearSession();
     return false;
   }
 
-  return !!getRole();
+  if (isTokenExpired(token)) {
+    clearSession();
+    return false;
+  }
+
+  return true;
 };
 
 export const saveSession = (data) => {
-  if (data.token) {
-    localStorage.setItem("token", data.token);
+  if (
+    !data ||
+    typeof data.token !== "string" ||
+    !data.token.trim() ||
+    !isValidRole(data.role)
+  ) {
+    clearSession();
+    return false;
   }
 
+  localStorage.setItem("token", data.token);
   localStorage.setItem("role", data.role);
   localStorage.setItem("user", JSON.stringify(data));
+
+  return true;
 };
 
 export const clearSession = () => {
@@ -66,8 +91,11 @@ export const homeForRole = (role) => {
   switch (role) {
     case ROLES.ADMIN:
       return "/admin/dashboard";
+
     case ROLES.DRIVER:
       return "/driver/dashboard";
+
+    case ROLES.CUSTOMER:
     default:
       return "/";
   }
@@ -75,26 +103,36 @@ export const homeForRole = (role) => {
 
 /* ---------- ERRORS ---------- */
 
-// Backend errors may be a plain string or an object like { message } / { error }.
 export const getErrorMessage = (error, fallback) => {
   const data = error?.response?.data;
 
-  if (typeof data === "string" && data.trim()) return data;
+  if (typeof data === "string" && data.trim()) {
+    return data;
+  }
+
   if (data?.message) return data.message;
   if (data?.error) return data.error;
-  if (!error?.response) return "Unable to reach server. Please try again.";
+
+  if (!error?.response) {
+    return "Unable to reach server. Please try again.";
+  }
 
   return fallback;
 };
 
 /* ---------- AUTH HEADER + 401 HANDLING ---------- */
 
-const isApiUrl = (url) => typeof url === "string" && url.startsWith(API_BASE);
+const isApiUrl = (url) =>
+  typeof url === "string" &&
+  (url.startsWith(API_BASE) ||
+    url.startsWith(`${API_BASE}/`));
 
-const isAuthUrl = (url) => url.startsWith(`${API_BASE}/api/auth/`);
+const isAuthUrl = (url) =>
+  typeof url === "string" &&
+  url.startsWith(`${API_BASE}/api/auth/`);
 
 const handleUnauthorized = (url) => {
-  // Wrong password on /login also returns 401 — only expire real sessions.
+  // Do not log out a user for an incorrect login password.
   if (isAuthUrl(url) || !getToken()) return;
 
   clearSession();
@@ -106,12 +144,12 @@ const handleUnauthorized = (url) => {
 
 let installed = false;
 
-// Attaches "Authorization: Bearer <token>" to every request sent to our API
-// (axios and fetch), and logs the user out when the API rejects the token.
 export const setupAuthInterceptors = () => {
   if (installed) return;
+
   installed = true;
 
+  /* Axios request interceptor */
   axios.interceptors.request.use((config) => {
     const token = getToken();
 
@@ -123,6 +161,7 @@ export const setupAuthInterceptors = () => {
     return config;
   });
 
+  /* Axios response interceptor */
   axios.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -136,25 +175,32 @@ export const setupAuthInterceptors = () => {
     }
   );
 
+  /* Fetch authorization */
   const originalFetch = window.fetch.bind(window);
 
   window.fetch = async (input, init = {}) => {
-    const url = typeof input === "string" ? input : input?.url;
+    const url =
+      typeof input === "string" ? input : input?.url;
 
     if (!isApiUrl(url)) {
       return originalFetch(input, init);
     }
 
     const headers = new Headers(
-      init.headers || (input instanceof Request ? input.headers : undefined)
+      init.headers ||
+        (input instanceof Request ? input.headers : undefined)
     );
+
     const token = getToken();
 
     if (token && !headers.has("Authorization")) {
       headers.set("Authorization", `Bearer ${token}`);
     }
 
-    const response = await originalFetch(input, { ...init, headers });
+    const response = await originalFetch(input, {
+      ...init,
+      headers,
+    });
 
     if (response.status === 401) {
       handleUnauthorized(url);

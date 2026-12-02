@@ -42,12 +42,12 @@ function Login() {
         password,
       });
 
-      if (!res.data?.role) {
-        setError("Login failed: server did not return a user role.");
-        return;
-      }
-
-      saveSession(res.data);
+      if (!saveSession(res.data)) {
+  setError(
+    "Login failed: server must return a valid token and user role."
+  );
+  return;
+}
 
       // Return to the protected page the user originally asked for.
       // If their role can't access it, ProtectedRoute sends them home.

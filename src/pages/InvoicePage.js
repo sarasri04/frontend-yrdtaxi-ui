@@ -4,8 +4,17 @@ import axios from "axios";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import "../styles/invoice.css";
+import { API_BASE, getRole, getUser } from "../services/auth";
 
-const API_URL = "http://localhost:8081/api/bookings";
+const API_URL = `${API_BASE}/api/bookings`;
+
+// Admins see every booking; customers only their own (matched by account email).
+function bookingsUrlForCurrentUser() {
+  if (getRole() === "ADMIN") return API_URL;
+
+  const email = getUser()?.email;
+  return email ? `${API_URL}/customer/email/${encodeURIComponent(email)}` : null;
+}
 
 function readLocalBookings() {
   try {
@@ -71,8 +80,8 @@ function normalizeBooking(b, index = 0) {
     drop: b.dropLocation ?? b.drop ?? "-",
     tripType: b.tripType ?? "-",
     carType: b.cabType ?? b.carType ?? "-",
-    driver: b.driverName ?? b.driver ?? "-",
-    driverPhone: b.driverPhone ?? "-",
+    driver: b.driverName ?? b.driver?.name ?? "-",
+    driverPhone: b.driverPhone ?? b.driver?.phone ?? "-",
     cabNumber: b.cabNumber ?? b.vehicleNumber ?? "-",
     distance: Number(b.distance ?? b.actualDistance ?? 0),
     baseFare,
@@ -146,7 +155,13 @@ function InvoicePage() {
     const localBookings = readLocalBookings();
 
     try {
-      const response = await axios.get(API_URL);
+      const url = bookingsUrlForCurrentUser();
+
+      if (!url) {
+        throw new Error("No account email available for booking lookup");
+      }
+
+      const response = await axios.get(url);
       const data = response.data;
 
       const serverBookings = Array.isArray(data)

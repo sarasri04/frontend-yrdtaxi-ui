@@ -730,3 +730,143 @@
   max-width: 100%;
   border-radius: 10px;
 }
+
+/* ===== DRIVER DASHBOARD / EARNINGS ===== */
+.driver-trip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.driver-trip-head h3 {
+  margin: 0;
+}
+
+.driver-status {
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.driver-status-driver_assigned {
+  background: #fff4e5;
+  color: #b45309;
+  border-color: #fcd9a8;
+}
+
+.driver-status-cancelled {
+  background: #fdecec;
+  color: #b91c1c;
+  border-color: #f5c2c2;
+}
+
+.driver-status-completed,
+.driver-status-paid,
+.driver-online {
+  background: #e8f8ee;
+  color: #15803d;
+  border-color: #b6e6c8;
+}
+
+.driver-trip-done {
+  opacity: 0.8;
+}
+
+.driver-online-btn {
+  width: 100%;
+}
+
+.driver-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.driver-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.driver-stats span {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.driver-stats b {
+  font-size: 18px;
+  color: var(--text);
+}
+
+.driver-hint {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.driver-section-title {
+  margin: 24px 0 12px;
+  color: var(--text);
+}
+
+.driver-empty {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 16px 0;
+}
+
+.driver-notice {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+
+.driver-notice-ok {
+  background: #e8f8ee;
+  color: #15803d;
+}
+
+.driver-notice-error {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+.driver-table-wrap {
+  overflow-x: auto;
+}
+
+.driver-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.driver-table th,
+.driver-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.driver-table td:nth-child(3) {
+  white-space: normal;
+  min-width: 180px;
+}
+
+.calculate-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

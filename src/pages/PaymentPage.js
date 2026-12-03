@@ -1,9 +1,10 @@
+import { API_BASE } from "../services/auth";
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "../styles/pages.css";
 import paymentQr from "../payment-qr.png";
 
-const API_URL = "http://localhost:8081";
+const API_URL = API_BASE;
 
 function PaymentPage() {
   const location = useLocation();
@@ -131,26 +132,37 @@ function PaymentPage() {
   // =========================================================
   if (!booking) {
     return (
-      <div className="payment-page">
+      <div className="empty-state">
         <img
           src="/logo.png"
-          width="90"
+          width="80"
+          height="80"
           alt="YRD TAXI"
+          style={{ borderRadius: "50%", marginBottom: 12 }}
         />
 
-        <h2>No booking found</h2>
+        <h2>No booking to pay for</h2>
 
         <p>
-          Please create a booking before opening the payment page.
+          Book a ride first, or open “My Bookings” and choose Pay on a booking.
         </p>
 
-        <button
-          type="button"
-          className="confirm-booking-btn"
-          onClick={() => navigate("/")}
-        >
-          Go Home
-        </button>
+        <div className="btn-row" style={{ justifyContent: "center" }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate("/")}
+          >
+            Book a ride
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => navigate("/booking-history")}
+          >
+            My Bookings
+          </button>
+        </div>
       </div>
     );
   }

@@ -1,6 +1,7 @@
+import { API_BASE } from "./auth";
 import axios from "axios";
 
-const API_URL = "http://localhost:8081/api/bookings";
+const API_URL = `${API_BASE}/api/bookings`;
 
 export const createBooking = async (bookingData) => {
   try {

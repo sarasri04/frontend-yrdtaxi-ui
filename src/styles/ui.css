@@ -1,0 +1,618 @@
+/* =====================================================================
+   YRD TAXI — shared UI building blocks for app pages
+   (admin, driver, customer). Use these instead of page-specific CSS.
+   Base element styles use :where() so they have the lowest specificity
+   and never override a component's own class styles.
+   ===================================================================== */
+
+body.dark {
+  --bg: #121212;
+  --white: #1e1e1e;
+  --text: #f1f1f1;
+  --text-muted: #a3a3a3;
+  --border: #333;
+}
+
+/* ---------- base form controls inside page content ---------- */
+:where(.app-main) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+:where(.app-main) :where(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(255, 102, 0, 0.15);
+}
+
+:where(.app-main) :where(button) {
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(.app-main) :where(button:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---------- page layout ---------- */
+.app-main {
+  min-height: calc(100vh - 72px);
+}
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 20px 56px;
+}
+
+.page-narrow {
+  max-width: 760px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.page-head h1,
+.page-head h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.page-head p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.panel {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.panel h3 {
+  margin: 0 0 14px;
+  font-size: 17px;
+  color: var(--text);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.panel-head h3 {
+  margin: 0;
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+
+.btn-secondary { background: var(--secondary); color: #fff; }
+.btn-secondary:hover:not(:disabled) { background: var(--secondary-dark); }
+
+.btn-success { background: var(--success-dark); color: #fff; }
+.btn-success:hover:not(:disabled) { background: #15803d; }
+
+.btn-danger { background: #dc2626; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #b91c1c; }
+
+.btn-outline { background: transparent; color: var(--text); border-color: var(--border); }
+.btn-outline:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+
+.btn-whatsapp { background: #25d366; color: #fff; }
+.btn-whatsapp:hover:not(:disabled) { background: #1ebe5b; }
+
+.btn-sm { padding: 6px 10px; font-size: 13px; }
+.btn-block { width: 100%; }
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- forms ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.toolbar > input,
+.toolbar > select {
+  width: auto;
+  min-width: 160px;
+  flex: 1 1 200px;
+}
+
+.toolbar > select {
+  flex: 0 1 200px;
+}
+
+/* ---------- tables ---------- */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table th {
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: top;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(255, 102, 0, 0.04);
+}
+
+.data-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.data-table .nowrap {
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ---------- stats ---------- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.stat {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.stat span {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stat b {
+  font-size: 24px;
+  color: var(--text);
+}
+
+.stat small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+a.stat:hover {
+  border-color: var(--primary);
+}
+
+/* ---------- badges ---------- */
+.pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #eef2f7;
+  color: #334155;
+}
+
+.pill-green { background: #dcfce7; color: #166534; }
+.pill-orange { background: #ffedd5; color: #9a3412; }
+.pill-blue { background: #dbeafe; color: #1e40af; }
+.pill-red { background: #fee2e2; color: #991b1b; }
+.pill-grey { background: #e5e7eb; color: #374151; }
+
+/* ---------- messages ---------- */
+.notice {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.notice-ok { background: #dcfce7; color: #166534; }
+.notice-error { background: #fee2e2; color: #991b1b; }
+.notice-info { background: #e0f2fe; color: #075985; }
+
+.empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 32px 16px;
+}
+
+.empty-state {
+  max-width: 520px;
+  margin: 40px auto;
+  text-align: center;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px 24px;
+}
+
+.empty-state h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  color: var(--text);
+}
+
+.empty-state p {
+  margin: 0 0 20px;
+  color: var(--text-muted);
+}
+
+/* ---------- admin layout ---------- */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px 20px 56px;
+}
+
+.admin-side {
+  position: sticky;
+  top: 92px;
+  align-self: start;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-side a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.admin-side a:hover {
+  background: var(--bg);
+}
+
+.admin-side a.active {
+  background: #fff4ee;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+body.dark .admin-side a.active {
+  background: #3a2414;
+}
+
+.admin-content {
+  min-width: 0;
+}
+
+/* ---------- modal ---------- */
+/* "app-" prefix: Bootstrap (loaded in public/index.html) hides .modal */
+.app-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 60px 16px 16px;
+  z-index: 2000;
+  overflow-y: auto;
+}
+
+.app-modal {
+  background: var(--white);
+  color: var(--text);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 640px;
+  padding: 22px;
+  box-shadow: var(--shadow-lg);
+}
+
+.app-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.app-modal-head h3 {
+  margin: 0;
+}
+
+.app-modal-close {
+  background: none;
+  border: none;
+  font-size: 22px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 6px 12px;
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+
+.detail-list dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.detail-list dd {
+  margin: 0;
+  color: var(--text);
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 900px) {
+  .admin-shell {
+    grid-template-columns: 1fr;
+    padding-top: 12px;
+  }
+
+  .admin-side {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 6px;
+  }
+
+  .admin-side a {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 20px 14px 40px;
+  }
+
+  .page-head h1,
+  .page-head h2 {
+    font-size: 22px;
+  }
+
+  .detail-list {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-list dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* ---------- customer trip cards ---------- */
+.section-title {
+  margin: 24px 0 12px;
+  font-size: 16px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.trip-card h3 {
+  font-size: 16px;
+}
+
+.progress-steps {
+  list-style: none;
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  margin: 0 0 16px;
+  counter-reset: step;
+}
+
+.progress-steps li {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-top: 10px;
+  border-top: 4px solid var(--border);
+}
+
+.progress-steps li.done {
+  color: var(--success-dark);
+  border-top-color: var(--success);
+}
+
+.otp {
+  display: inline-block;
+  font-size: 20px;
+  letter-spacing: 4px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: #fff4ee;
+  color: var(--primary-dark);
+}
+
+body.dark .otp {
+  background: #3a2414;
+}
+
+@media (max-width: 600px) {
+  .progress-steps li {
+    font-size: 10px;
+  }
+}
+
+/* ---------- star rating ---------- */
+.star-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.star-picker button {
+  background: none;
+  border: none;
+  font-size: 34px;
+  line-height: 1;
+  color: #d1d5db;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.star-picker button.on {
+  color: #f59e0b;
+}
+
+.star-picker .muted {
+  margin-left: 10px;
+}
+
+/* ---------- profile ---------- */
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary);
+}
+
+/* driver trip card buttons wrap instead of overflowing on phones */
+.driver-trip .history-actions,
+.history-actions {
+  flex-wrap: wrap;
+}

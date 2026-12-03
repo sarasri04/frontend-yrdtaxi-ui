@@ -1,8 +1,13 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { getRole, isLoggedIn, ROLES } from "../services/auth";
 import "../styles/footer.css";
 
 function Footer() {
+  useLocation(); // re-render on navigation so links follow login state
+  const loggedIn = isLoggedIn();
+  const role = getRole();
+
   return (
     <footer className="site-footer">
 
@@ -48,10 +53,11 @@ function Footer() {
           <ul>
             <li><Link to="/">Home</Link></li>
             <li><Link to="/about">About Us</Link></li>
-            <li><Link to="/tariff">Tariff</Link></li>
+            <li><a href="/#tariff">Tariff</a></li>
             <li><Link to="/contact">Contact Us</Link></li>
-            <li><Link to="/login">Customer Login</Link></li>
-            <li><Link to="/register">Register</Link></li>
+            {!loggedIn && <li><Link to="/login">Login</Link></li>}
+            {!loggedIn && <li><Link to="/register">Register</Link></li>}
+            {loggedIn && role === ROLES.CUSTOMER && <li><Link to="/booking-history">My Bookings</Link></li>}
           </ul>
         </div>
 

@@ -1,4 +1,3 @@
-
 import React from "react";
 import { BrowserRouter } from "react-router-dom";
 
@@ -7,6 +6,7 @@ import Footer from "./components/Footer";
 import RoutesPage from "./routes";
 
 import "./styles/global.css";
+import "./styles/ui.css";
 
 function App() {
   return (
@@ -14,7 +14,7 @@ function App() {
       <div className="app-shell">
         <Header />
 
-        <main className="app-content">
+        <main className="app-content app-main">
           <RoutesPage />
         </main>
 

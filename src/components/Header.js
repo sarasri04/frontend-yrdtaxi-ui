@@ -1,66 +1,80 @@
-import React, { useState, useContext } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import React, { useContext, useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import "../styles/header.css";
 import { ThemeContext } from "../context/ThemeContext";
-import { clearSession, getRole, isLoggedIn as checkLoggedIn } from "../services/auth";
+import {
+  clearSession,
+  getRole,
+  getUser,
+  isLoggedIn as checkLoggedIn,
+} from "../services/auth";
 
+const PHONE = "+917871477770";
+const PHONE_LABEL = "+91 78714 77770";
 
-
+// One list of links per role, used by both the desktop bar and the mobile menu.
+const LINKS = {
+  guest: [
+    { to: "/", label: "Home", icon: "🏠", end: true },
+    { to: "/#tariff", label: "Tariff", icon: "🚖", tariff: true },
+    { to: "/about", label: "About", icon: "ℹ" },
+    { to: "/contact", label: "Contact", icon: "📞" },
+  ],
+  CUSTOMER: [
+    { to: "/", label: "Book a Ride", icon: "🚖", end: true },
+    { to: "/booking-history", label: "My Bookings", icon: "📖" },
+    { to: "/invoice", label: "Invoices", icon: "🧾" },
+    { to: "/contact", label: "Contact", icon: "📞" },
+  ],
+  DRIVER: [
+    { to: "/driver/dashboard", label: "My Trips", icon: "🚕" },
+    { to: "/driver/earnings", label: "Earnings", icon: "💰" },
+  ],
+  ADMIN: [
+    { to: "/admin/dashboard", label: "Dashboard", icon: "📊" },
+    { to: "/admin/bookings", label: "Bookings", icon: "🚖" },
+    { to: "/admin/fleet", label: "Drivers & Cars", icon: "🚗" },
+    { to: "/admin/payments", label: "Payments", icon: "💳" },
+    { to: "/admin/customers", label: "Customers", icon: "👥" },
+  ],
+};
 
 function Header() {
-
-
   const [menuOpen, setMenuOpen] = useState(false);
+  const [animateLogo, setAnimateLogo] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const isLoggedIn = checkLoggedIn();
-
   const { theme, toggleTheme } = useContext(ThemeContext);
 
+  const loggedIn = checkLoggedIn();
+  const role = loggedIn ? getRole() : null;
+  const user = loggedIn ? getUser() : null;
+  const links = LINKS[role] || LINKS.guest;
 
-  const [animateLogo, setAnimateLogo] = useState(false);
-  const userRole = isLoggedIn ? getRole() : null;
-  const canSeeCustomerPages = userRole === "CUSTOMER" || userRole === "ADMIN";
+  // Close the mobile menu whenever the page changes.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   const closeMenu = () => setMenuOpen(false);
 
-  const downloadApp = () => {
-  const ua = navigator.userAgent;
-
-  if (/Android/i.test(ua)) {
-    window.location.href = "/downloads/yrdtaxi-android.apk";
-  } else if (/Windows/i.test(ua)) {
-    window.location.href = "/downloads/yrdtaxi-windows.exe";
-  } else {
-    alert("YRD TAXI App is available only for Android and Windows.");
-  }
-};
-
   const handleLogoClick = () => {
-  setAnimateLogo(true);
+    setAnimateLogo(true);
+    setTimeout(() => setAnimateLogo(false), 700);
+  };
 
-  setTimeout(() => {
-    setAnimateLogo(false);
-  }, 700);
-};
-  
+  const scrollToTariff = () =>
+    document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" });
 
   const handleTariffClick = (e) => {
     e.preventDefault();
     closeMenu();
 
     if (location.pathname === "/") {
-      document.getElementById("tariff")?.scrollIntoView({
-        behavior: "smooth",
-      });
+      scrollToTariff();
     } else {
       navigate("/#tariff");
-
-      setTimeout(() => {
-        document.getElementById("tariff")?.scrollIntoView({
-          behavior: "smooth",
-        });
-      }, 300);
+      setTimeout(scrollToTariff, 300);
     }
   };
 
@@ -70,275 +84,136 @@ function Header() {
     navigate("/login", { replace: true });
   };
 
+  const renderLink = (link, withIcon) => {
+    const text = withIcon ? `${link.icon} ${link.label}` : link.label;
+
+    if (link.tariff) {
+      return (
+        <a href="/#tariff" onClick={handleTariffClick}>
+          {text}
+        </a>
+      );
+    }
+
+    return (
+      <NavLink to={link.to} end={link.end} onClick={closeMenu}>
+        {text}
+      </NavLink>
+    );
+  };
+
+  const firstName = (user?.name || "").split(" ")[0];
+
   return (
-    <div className="header">
+    <header className="header">
       <div className="navbar">
-        <Link to="/" className="nav-logo" onClick={closeMenu}>
-          
-        <div className="nav-logo-icon">
-
-<img
-  src="/logo.png"
-  alt="YRD TAXI"
-  onClick={handleLogoClick}
-  className={`company-logo ${animateLogo ? "bounce-logo" : ""}`}
-/>
-
-</div>
-
-<div className="nav-logo-text">
-
-<strong>YRD TAXI</strong>
-
-<span>TrustedRide"</span>
-
-</div>
-
+        <Link to={loggedIn && role !== "CUSTOMER" ? links[0].to : "/"} className="nav-logo">
+          <img
+            src="/logo.png"
+            alt="YRD TAXI"
+            onClick={handleLogoClick}
+            className={`company-logo ${animateLogo ? "bounce-logo" : ""}`}
+          />
+          <span className="nav-logo-text">
+            <strong>YRD TAXI</strong>
+            <span>Trusted Rides</span>
+          </span>
         </Link>
 
-        <ul className={menuOpen ? "nav-menu active" : "nav-menu"}>
-          <li>
-            <Link to="/" onClick={closeMenu}>Home</Link>
-          </li>
-
-          <li>
-            <Link to="/about" onClick={closeMenu}>About</Link>
-          </li>
-
-          <li>
-            <a href="/#tariff" onClick={handleTariffClick}>Tariff</a>
-          </li>
-
-          {userRole === "CUSTOMER" && (
-            <>
-              
-           
-              
-
-              <li>
-                <Link to="/rating" onClick={closeMenu}>
-                  Rating
-                </Link>
-              </li>
-            </>
-          )}
-         
-         {userRole === "DRIVER" && (
-  <>
-    <li>
-      <Link to="/driver/dashboard" onClick={closeMenu}>
-        DriverDashboard
-      </Link>
-    </li>
-
-    <li>
-      <Link to="/driver/earnings" onClick={closeMenu}>
-        Driver Earnings
-      </Link>
-    </li>
-
-    <li>
-      <Link to="/profile" onClick={closeMenu}>
-        Driver Profile
-      </Link>
-    </li>
-  </>
-)}
-        
-
-          {userRole === "ADMIN" && (
-            <>
-              <li>
-                <Link to="/admin/dashboard" onClick={closeMenu}>
-                  Admin
-                </Link>
-              </li>
-
-              <li>
-                <Link to="/admin/drivers" onClick={closeMenu}>
-                  Drivers
-                </Link>
-              </li>
-
-              <li>
-              <Link to="/admin/bookings" onClick={closeMenu}>
-                 Bookings
-                </Link>
-               </li> 
-                 
-                  <li>
-                  <Link to="/admin/revenue" onClick={closeMenu}>
-                   Revenue
-                   </Link>
-                   </li>  
-              
-               
-
-
-                    <li>
-                    <Link to="/admin/routes" onClick={closeMenu}>
-                     Routes
-                    </Link>
-                    </li> 
-                   
-                    <li>
-                    <Link to="/admin/customers" onClick={closeMenu}>
-                    Customers
-                     </Link>
-                     </li>
-
-                     <li>
-                     <Link to="/admin/payments" onClick={closeMenu}>
-                      Payments
-                      </Link>
-                     </li>
-            </>
-          )}
-
-        
-           
-           {!isLoggedIn ? (
-  <>
-    <li>
-      <Link to="/login" onClick={closeMenu}>Login</Link>
-    </li>
-
-    <li>
-      <Link to="/register" onClick={closeMenu}>Register</Link>
-    </li>
-  </>
-) : (
-  <li>
-    <button className="nav-logout-btn" onClick={handleLogout}>
-      Logout
-    </button>
-  </li>
-)}
-
-
-
-          
-        </ul>
+        <nav className="nav-menu" aria-label="Main">
+          {links.map((link) => (
+            <React.Fragment key={link.to}>{renderLink(link, false)}</React.Fragment>
+          ))}
+        </nav>
 
         <div className="nav-actions">
-          
-      
-      
+          <a href={`tel:${PHONE}`} className="nav-phone">
+            📞 {PHONE_LABEL}
+          </a>
 
-          <div className="nav-contact">
-            <a href="tel:+917871477770" className="nav-phone">
-              📞 +91 78714 77770
-            </a>
-            
-             
-          </div>
+          <button className="theme-btn" onClick={toggleTheme} aria-label="Toggle theme">
+            {theme === "light" ? "🌙" : "☀"}
+          </button>
 
-          <button
-           className="theme-btn"
-            onClick={toggleTheme}
-           >
-            {theme === "light" ? "🌙 Dark" : "☀ Light"}
-           </button>
-
-                  </div>
-          
-                   <button
-                   className="menu-toggle"
-                   onClick={() => setMenuOpen(true)}
-                   aria-label="Open Menu"
-                   >
-                    ☰
-                   </button>
-
-                    
-        
-      </div>
-         {menuOpen && (
-  <>
-    <div
-      className="sidebar-overlay"
-      onClick={closeMenu}
-    />
-
-    <div className="sidebar-menu">
-
-      <div className="sidebar-header">
-        <h2>🚖 YRD TAXI</h2>
+          {loggedIn ? (
+            <div className="nav-account">
+              <Link to="/profile" className="nav-user" title="My profile">
+                👤 {firstName || "Profile"}
+              </Link>
+              <button className="nav-logout-btn" onClick={handleLogout}>
+                Logout
+              </button>
+            </div>
+          ) : (
+            <div className="nav-account">
+              <Link to="/login" className="nav-user">
+                Login
+              </Link>
+              <Link to="/register" className="nav-register-btn">
+                Register
+              </Link>
+            </div>
+          )}
+        </div>
 
         <button
-          className="sidebar-close"
-          onClick={closeMenu}
+          className="menu-toggle"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
         >
-          ✕
+          ☰
         </button>
       </div>
 
-      <Link to="/" onClick={closeMenu}>🏠 Home</Link>
-      <Link to="/about" onClick={closeMenu}>ℹ About</Link>
-
-      <a href="/#tariff" onClick={handleTariffClick}>
-        🚖 Tariff
-      </a>
-
-      {canSeeCustomerPages && (
+      {menuOpen && (
         <>
-          <Link to="/booking-history" onClick={closeMenu}>
-            📖 Booking History
-          </Link>
+          <div className="sidebar-overlay" onClick={closeMenu} />
 
-          <Link to="/invoice" onClick={closeMenu}>
-            🧾 Invoice
-          </Link>
+          <aside className="sidebar-menu">
+            <div className="sidebar-header">
+              <h2>🚖 YRD TAXI</h2>
+              <button className="sidebar-close" onClick={closeMenu} aria-label="Close menu">
+                ✕
+              </button>
+            </div>
+
+            {user?.name && <p className="sidebar-user">Hi, {user.name}</p>}
+
+            {links.map((link) => (
+              <React.Fragment key={link.to}>{renderLink(link, true)}</React.Fragment>
+            ))}
+
+            {loggedIn ? (
+              <>
+                <Link to="/profile" onClick={closeMenu}>
+                  👤 Profile
+                </Link>
+                <button className="sidebar-logout" onClick={handleLogout}>
+                  🚪 Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" onClick={closeMenu}>
+                  🔐 Login
+                </Link>
+                <Link to="/register" onClick={closeMenu}>
+                  📝 Register
+                </Link>
+              </>
+            )}
+
+            <hr />
+
+            <a href={`tel:${PHONE}`}>📞 {PHONE_LABEL}</a>
+
+            <button className="sidebar-theme" onClick={toggleTheme}>
+              {theme === "light" ? "🌙 Dark mode" : "☀ Light mode"}
+            </button>
+          </aside>
         </>
       )}
-
-      {isLoggedIn && (
-        <Link to="/profile" onClick={closeMenu}>
-          👤 Profile
-        </Link>
-      )}
-
-      <Link to="/contact" onClick={closeMenu}>
-        📞 Contact
-      </Link>
-
-      {!isLoggedIn ? (
-        <>
-          <Link to="/register" onClick={closeMenu}>
-            📝 Register
-          </Link>
-
-          <Link to="/login" onClick={closeMenu}>
-            🔐 Login
-          </Link>
-        </>
-      ) : (
-        <button
-          className="sidebar-logout"
-          onClick={handleLogout}
-        >
-          🚪 Logout
-        </button>
-      )}
-
-      <hr />
-
-      <a href="tel:+917871477770">
-        📞 +91 78714 77770
-      </a>
-
-      <button
-        className="download-btn"
-        onClick={downloadApp}
-      >
-        📱 Download App
-      </button>
-
-    </div>
-  </>
-)}
-
-    </div>
+    </header>
   );
 }
 

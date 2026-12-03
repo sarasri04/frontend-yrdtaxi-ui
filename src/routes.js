@@ -1,5 +1,5 @@
 import React from "react";
-import { Routes, Route } from "react-router-dom";
+import { Link, Navigate, Routes, Route } from "react-router-dom";
 
 /* MAIN PAGES */
 import Home from "./pages/Home";
@@ -12,14 +12,13 @@ import ProfilePage from "./pages/ProfilePage";
 import InvoicePage from "./pages/InvoicePage";
 import RatingPage from "./pages/RatingPage";
 import AdminDashboard from "./pages/AdminDashboard";
-import AdminDrivers from "./pages/AdminDrivers";
+import AdminFleet from "./pages/AdminFleet";
 import PaymentPage from "./pages/PaymentPage";
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import DriverDashboard from "./pages/DriverDashboard";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import AdminBookings from "./pages/AdminBookings";
-import AdminRevenue from "./pages/AdminRevenue";
 import AdminRoutePricing from "./pages/AdminRoutePricing";
 import AdminCustomers from "./pages/AdminCustomers";
 import AdminPayments from "./pages/AdminPayments";
@@ -81,9 +80,10 @@ function RoutesPage() {
 
       {/* ADMIN */}
       <Route path="/admin/dashboard" element={adminOnly(<AdminDashboard />)} />
-      <Route path="/admin/drivers" element={adminOnly(<AdminDrivers />)} />
+      <Route path="/admin/fleet" element={adminOnly(<AdminFleet />)} />
+      <Route path="/admin/drivers" element={<Navigate to="/admin/fleet" replace />} />
       <Route path="/admin/bookings" element={adminOnly(<AdminBookings />)} />
-      <Route path="/admin/revenue" element={adminOnly(<AdminRevenue />)} />
+      <Route path="/admin/revenue" element={<Navigate to="/admin/dashboard" replace />} />
       <Route path="/admin/routes" element={adminOnly(<AdminRoutePricing />)} />
       <Route path="/admin/customers" element={adminOnly(<AdminCustomers />)} />
       <Route path="/admin/payments" element={adminOnly(<AdminPayments />)} />
@@ -91,7 +91,16 @@ function RoutesPage() {
 
 
       {/* 404 */}
-      <Route path="*" element={<h2>Page Not Found</h2>} />
+      <Route
+        path="*"
+        element={
+          <div className="empty-state">
+            <h2>Page not found</h2>
+            <p>The page you are looking for does not exist.</p>
+            <Link className="btn btn-primary" to="/">Go to home</Link>
+          </div>
+        }
+      />
 
 
     </Routes>

@@ -26,3 +26,108 @@
   color: green;
   font-weight: bold;
 }
+/* ---------- route cards grid ---------- */
+.routes-header {
+  max-width: 720px;
+  margin: 0 auto 24px;
+}
+
+.routes-header h2 {
+  margin: 0 0 6px;
+}
+
+.routes-header p {
+  margin: 0 0 16px;
+  color: #555;
+}
+
+.route-search {
+  width: 100%;
+  max-width: 420px;
+  padding: 11px 14px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.routes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.route-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.route-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+}
+
+.route-top h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: #111827;
+}
+
+.route-details {
+  flex: 1;
+}
+
+.route-details p {
+  margin: 4px 0;
+  font-size: 14px;
+  color: #374151;
+}
+
+.book-route-btn {
+  margin-top: 12px;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: #ff6b00;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.book-route-btn:hover {
+  background: #e55f00;
+}
+
+body.dark .routes-section {
+  background: #111827;
+}
+
+body.dark .routes-header p,
+body.dark .route-details p {
+  color: #cbd5e1;
+}
+
+body.dark .route-card {
+  background: #1f2937;
+  border-color: #374151;
+}
+
+body.dark .route-top h3 {
+  color: #f9fafb;
+}
+
+@media (max-width: 600px) {
+  .routes-section {
+    padding: 28px 14px;
+  }
+}

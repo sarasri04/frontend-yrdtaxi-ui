@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/auth";
 import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -80,7 +81,7 @@ function CalculatePage() {
 
     try {
       const res = await fetch(
-        `http://localhost:8081/api/coupons/apply?code=${couponCode}&amount=${total}`
+        `${API_BASE}/api/coupons/apply?code=${couponCode}&amount=${total}`
       );
 
       if (!res.ok) {
@@ -126,7 +127,7 @@ function CalculatePage() {
       };
 
       const res = await axios.post(
-        "http://localhost:8081/api/bookings",
+        `${API_BASE}/api/bookings`,
         finalBooking
       );
 

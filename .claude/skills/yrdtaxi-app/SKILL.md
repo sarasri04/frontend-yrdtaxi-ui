@@ -13,7 +13,19 @@ Taxi booking web app (also packaged for Android via Capacitor) used by three rol
 > **not running**, so no end-to-end flow (login, booking, payment) has been tested in a browser yet.
 > Items marked *(unverified)* depend on the backend.
 >
-> **Latest change (2026-12-01):** login & route security fixes — see §3. Added
+> **Latest change (2026-12-03, phase 2):** UI rebuilt for all roles + admin business features
+> (bookings with driver+car assignment and WhatsApp confirmation, Drivers & Cars availability,
+> Payments & Billing, Customers) — see §4 Admin and QA §D. Frontend build OK (only old warnings in
+> `BookingSection.js`/`Home.js`), 15/15 frontend tests, backend 45/45
+> (`AuthControllerTest, JwtAuthInterceptorTest, DriverTripFlowTest, AdminServiceTest`).
+> Pages were screenshot-checked at 1366 px and 390 px, light + dark, **with mocked API data**
+> (Playwright `page.route`) — not yet against the real backend. **Restart the backend** to get
+> the new endpoints and columns (`driver.user_id`, `driver.license_number`, `vehicle.cab_type`,
+> `bookings.vehicle_id`, `bookings.confirmation_sent_at`; `ddl-auto=update` adds them).
+>
+> Phase 1 (2026-12-03): driver pages rebuilt + backend driver fixes (D1–D16, §4 Driver).
+>
+> Earlier (2026-12-01): login & route security fixes — see §3. Added
 > `@react-google-maps/api` to `package.json` (only used by the unused `BookingForm`/`RouteMap`).
 
 ---
@@ -27,10 +39,10 @@ Taxi booking web app (also packaged for Android via Capacitor) used by three rol
 | Tests | `npx react-scripts test --watchAll=false` (auth tests: `src/auth.test.js`) |
 | API URL | `REACT_APP_API_URL` env var (read by `src/services/auth.js`; defaults to `http://localhost:8081`) |
 | Node | 20 works for the web app; **Node ≥ 22 required** by `@capacitor/cli` for Android builds |
-| Backend | Spring Boot API expected at **http://localhost:8081** (hard-coded in every file) |
+| Backend | Spring Boot API expected at `API_BASE` (default **http://localhost:8081**); all used pages now go through `API_BASE` |
 | Payments | Razorpay checkout script loaded at runtime in `PaymentPage.js`; key comes from backend |
 
-Build currently compiles **with lint warnings only** (unused vars in `BookingSection.js`, `Home.js`; missing hook dep in `BookingHistory.js:38`).
+Build currently compiles **with lint warnings only** (unused vars in `BookingSection.js`, `Home.js`).
 
 ---
 
@@ -39,13 +51,27 @@ Build currently compiles **with lint warnings only** (unused vars in `BookingSec
 ```
 src/
   index.js            setupAuthInterceptors() → ThemeProvider → App
-  App.js              BrowserRouter → Header, routes, Footer
-  routes.js           ALL routes, wrapped in ProtectedRoute by role (see §3)
+  App.js              BrowserRouter → Header, <main class="app-main">routes</main>, Footer; imports styles/ui.css
+  routes.js           ALL routes, wrapped in ProtectedRoute by role (see §3);
+                      /admin/drivers → /admin/fleet, /admin/revenue → /admin/dashboard (redirects)
   auth.test.js        tests for route guards + auth interceptors
-  context/ThemeContext.js   light/dark theme (localStorage "theme")
+  context/ThemeContext.js   light/dark theme (localStorage "theme", adds body.dark)
+  styles/ui.css       SHARED UI KIT — use these classes for new pages: .page/.page-narrow/.page-head,
+                      .panel/.panel-head, .btn (+ -primary/-secondary/-success/-danger/-outline/
+                      -whatsapp/-sm/-block), .btn-row, .form-grid/.field/.field-check, .toolbar,
+                      .table-wrap + .data-table (.num, .nowrap), .stat-grid/.stat, .pill-*,
+                      .notice-ok/-error/-info, .empty/.empty-state, .admin-shell, .detail-list,
+                      .app-modal*, .progress-steps, .star-picker. Dark mode via body.dark vars.
+                      ⚠ Bootstrap 5 CSS is loaded from CDN in public/index.html: don't reuse
+                      Bootstrap class names with different meaning (".modal" is display:none there —
+                      that's why the dialog classes are "app-modal").
   components/
     ProtectedRoute.js login + role guard for routes
-    Header.js         top nav + mobile sidebar, login-state/role-based links, logout
+    Header.js         top nav per role (LINKS table), desktop actions, hamburger only ≤960px
+    admin/AdminLayout.js  admin side nav + page title/subtitle/actions — wrap every admin page
+    admin/BookingPanel.js booking dialog: details, assign driver+car, WhatsApp confirmation,
+                      record payment, invoice PDF, cancel
+    ui/Modal.js, ui/StatusPill.js   dialog (Esc/backdrop closes) and status badge
     BookingSection.js main booking form on Home (estimate → create booking → /payment)
     HeroSection, Features, Tariffs, RoutesSection, Footer   home page sections
     WhatsAppTrackingButton.js  used in BookingHistory
@@ -54,10 +80,16 @@ src/
        Navbar, DriverCard, TripCard, FareEstimate
   pages/              one file per route (see §4)
   services/           auth.js (session, API_BASE, auth header + 401 interceptors — USE THIS
-                      for any auth logic); bookingApi.js (used); AuthService, BookingService,
+                      for any auth logic); api.js (apiGet/apiPost/apiPut/apiDelete with readable
+                      errors, downloadInvoicePdf with token); adminApi.js (all admin calls);
+                      bookingApi.js, paymentApi.js (used); driverApi.js (all driver
+                      calls, uses API_BASE + axios); AuthService, BookingService,
                       DriverService, RouteService, paymentApi, analyticsApi, socketService (all unused)
   data/               locations.js, routesData.js (static location/route lists)
-  utils/              distance / fare helpers
+  utils/              distance / fare helpers; driverTrip.js (driver status labels, active-trip
+                      check, driverShare = fare − tolls); booking.js (formatMoney/formatDateTime,
+                      STATUS_INFO labels+colours, isPaid, carLabel, whatsappLink,
+                      buildConfirmationMessage = the WhatsApp text sent to customers)
 ```
 
 ### localStorage keys
@@ -98,10 +130,10 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 ### Login issues — status
 | # | Severity | Problem | Status |
 |---|---|---|---|
-| L1 | 🔴 Critical | Anyone could register as ADMIN | ✅ Fixed in UI. **Backend must also reject `role: ADMIN` on `/api/auth/register`** — a direct API call can still send it. |
-| L2 | 🔴 Critical | No route protection | ✅ Fixed (`ProtectedRoute`). Note: role is still read from localStorage, so a user who edits it can *see* admin pages — **the backend must check the token's role on every admin/driver endpoint** so no data comes back. |
-| L3 | 🔴 Critical | Token never sent | ✅ Fixed (global interceptors). `window.open(...)` invoice PDF links (BookingHistory, PaymentSuccess) can't carry headers — they will fail if the backend secures `/invoice/pdf`. |
-| L4 | 🟠 High | Driver types Driver ID manually (can view other drivers) | ❌ Open — needs backend to return driver id in login response or a `/me` endpoint |
+| L1 | 🔴 Critical | Anyone could register as ADMIN | ✅ Fixed in UI **and backend** (`/api/auth/register` returns 403 for ADMIN, 400 for unknown roles). |
+| L2 | 🔴 Critical | No route protection | ✅ Fixed (`ProtectedRoute`) **and backend** role checks — editing `role` in localStorage only shows empty admin pages; the API returns 401/403. |
+| L3 | 🔴 Critical | Token never sent / fake token | ✅ Fixed — frontend sends the token; backend issues and verifies real JWTs. Invoice PDF stays public because `window.open` can't send headers. |
+| L4 | 🟠 High | Driver types Driver ID manually (can view other drivers) | ✅ Fixed 2026-12-03 — `GET /api/drivers/me` + backend ownership checks (see D1) |
 | L5 | 🟠 High | Bookings looked up by phone only | ⚠ Partly — page now requires login, but any logged-in customer can still search any phone. Needs backend to filter by the token's user. |
 | L6 | 🟠 High | Profile always blank | ✅ Fixed — reads `user` from login (shows name, mobile/phone, email, role if backend returns them) |
 | L7 | 🟡 Medium | No 401 / expiry handling | ✅ Fixed |
@@ -111,6 +143,22 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 | L11 | 🟡 Medium | `[object Object]` errors | ✅ Fixed — inline error message |
 | L12 | 🟢 Low | No loading state / no Register link | ✅ Fixed (forgot-password and show-password still not built) |
 | L13 | 🟢 Low | No phone on register; accounts not linked to bookings | ❌ Open — needs backend field |
+
+### Backend auth (`../yrdtaxi-backend`, Spring Boot 4, Java 17, port 8081, PostgreSQL `yrdtaxi`)
+- Code: `controller/AuthController.java`, `config/PasswordConfig.java` (BCrypt `PasswordEncoder` bean via `spring-security-crypto` only — **no** Spring Security filter chain, endpoints are not locked).
+- **Register:** name/email required, password ≥ 6, role `CUSTOMER` (default) or `DRIVER` only; `ADMIN` → 403. Password stored as **BCrypt hash**.
+- **Login:** unknown email and wrong password both return **401 "Invalid email or password"**. Old plain-text passwords still work and are **re-hashed on first successful login**.
+- **No default admin.** Create one by registering, then in SQL: `UPDATE users SET role = 'ADMIN' WHERE email = '...';`
+- **JWT:** login returns a signed HS256 JWT (`security/JwtService.java`; claims `sub`=email, `uid`, `name`, `role`; 24 h). Secret from env **`JWT_SECRET`** (32+ chars) — if unset a random key is used and everyone is logged out on restart. Expiry: `JWT_EXPIRATION_MS`.
+- **Role checks:** `security/JwtAuthInterceptor.java` (registered in `config/AuthWebConfig.java` for `/api/**`) enforces **`security/AccessRules.java`** — one table: PUBLIC (auth, guest booking create, payment create-order/verify/bank-transfer, bank-details GET, coupon apply, routes GET, ratings/driver location GET, invoice PDF), CUSTOMER+ADMIN (`/bookings/customer/**`, cancel, invoice JSON, POST ratings), DRIVER+ADMIN (driver bookings/earnings/online/location, booking accept/reached/verify-otp/start/complete). **Anything not listed is ADMIN-only** — add a rule when adding a non-admin endpoint. 401 = not logged in / bad token; 403 = wrong role. Not Spring Security (that was removed in commit `dfe210f`); OPTIONS preflight passes through.
+- Controllers can read the caller with `AuthUser.from(request)`. Used by `GET /api/bookings/customer/email/{email}` — customers may only query their own email (admins any).
+- **Driver ownership (2026-12-03):** `Driver.userId` (column `user_id`, unique, hidden from JSON) links a driver record to a `users` row. `DriverService.getOwnedDriver/checkOwner` and `BookingService.getDriverTrip` make a DRIVER caller only touch their own record and trips assigned to them (ADMIN may use any) → 403 otherwise.
+- **Errors:** `exception/ApiException` (+ `ApiExceptionHandler`) returns `{ "message": "..." }` with 400/403/404/409. Only used by the driver/booking code so far; other `RuntimeException`s still give Spring's default 500.
+- ⚠ Still open: `/customer/phone/{phone}` any customer can query any phone; WebSocket `/ws` is not authenticated; CORS allows only `http://localhost:3000`; customer cancel doesn't check the booking belongs to the caller.
+- **Invoice PDF (fixed 2026-12-03):** `GET /api/bookings/{id}/invoice/pdf` is CUSTOMER+ADMIN; a customer only gets bookings whose `customerEmail` equals their login email (else 403). Frontend downloads it with the token via `downloadInvoicePdf()` in `services/api.js` (never `window.open`). Guests are asked to log in.
+- **Admin endpoints (2026-12-03):** `GET /api/admin/summary | fleet | customers` (`AdminController` → `AdminService`), `PUT /api/bookings/{id}/assign {driverId, vehicleId}`, `PUT /api/bookings/{id}/confirmation-sent`, `GET /api/payments` (all), drivers `POST/PUT/DELETE /api/drivers` `{name, phone, licenseNumber, accountEmail}`, vehicles `POST/PUT/DELETE /api/vehicles`. All ADMIN-only by default (`/api/admin/**` is listed explicitly).
+- ⚠ Backend config issues found 2026-12-01 (pre-existing, **not changed**): `application.properties` points to DB `yrdtaxi` but the real DB is **`yrdTaxi`** (startup fails); `WHATSAPP_*` env vars are required or startup fails. Verified run: `mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--spring.datasource.url=jdbc:postgresql://localhost:5432/yrdTaxi"` with `WHATSAPP_PHONE_NUMBER_ID/ACCESS_TOKEN/ADMIN_NUMBER/WEBHOOK_VERIFY_TOKEN` set.
+- Tests (no DB needed): `mvnw.cmd -q "-Dtest=AuthControllerTest,JwtAuthInterceptorTest,DriverTripFlowTest,AdminServiceTest" test` — 45 tests, all pass (reports in `target/surefire-reports/*.txt`).
 
 ---
 
@@ -123,12 +171,13 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 | `/about`, `/contact` | static | — | ✅ |
 | `/calculate` | CalculatePage (fare + coupon + confirm) | `GET /api/coupons/apply`, `POST /api/bookings` | ⚠ needs `location.state`; nothing in the app navigates here → orphan page |
 | `/payment` | PaymentPage (Razorpay + bank transfer) | `/api/bank-details`, `/api/payments/create-order`, `/verify`, `/bank-transfer` | *(unverified)* |
-| `/payment-success` | PaymentSuccessPage | invoice PDF | *(unverified)* |
+| `/payment-success` | PaymentSuccessPage — success / "submitted for verification" (bank transfer), invoice PDF if logged in, else "Log in to track" | invoice PDF | *(unverified)* |
 | `/success` | SuccessPage | — | ⚠ only reached from unused PaymentComponent |
-| `/booking-history` 🔒 | search by phone, auto-refresh 10s, cancel, invoice PDF | `/api/bookings/customer/phone/{phone}`, `/cancel`, `/invoice/pdf` | *(unverified)*; see L5 |
-| `/invoice` 🔒 | InvoicePage (print/PDF) | `GET /api/bookings` (**all** bookings) + localStorage | ⚠ customer page loads every booking in the system |
-| `/rating` 🔒 | RatingPage | `POST /api/ratings` | *(unverified)* |
-| `/profile` 🔒 | ProfilePage — name, mobile/phone, email, role from login response | — | ✅ (fields depend on backend login response) |
+| `/booking-history` 🔒 "My Bookings" | loads bookings for the **login email** automatically (15 s refresh); "Upcoming & active" + "Past" trip cards with progress steps (Booked → Driver → At pickup → On trip → Completed → Paid), assigned car, driver call/WhatsApp, ride OTP, Pay, invoice PDF, rate, cancel (REQUESTED/DRIVER_ASSIGNED/ACCEPTED, unpaid only); extra "find by mobile number" box for bookings made with another email | `/api/bookings/customer/email/{email}`, `/customer/phone/{phone}`, `/cancel`, `/invoice/pdf` | *(unverified)*; L5 phone search still open |
+| `/invoice` 🔒 | InvoicePage (print/PDF) | ADMIN: `GET /api/bookings`; CUSTOMER: `GET /api/bookings/customer/email/{account email}`; merged with localStorage | *(unverified)*; only bookings made with the **same email as the account** show from the server. Fixed crash when a booking has a driver object (2026-12-03) |
+| `/rating` 🔒 | RatingPage — star picker + review; empty state links to My Bookings | `POST /api/ratings` | *(unverified)* |
+| `/profile` 🔒 | ProfilePage — avatar, name, role, email, mobile; link to My Bookings / dashboard | — | ✅ (fields depend on backend login response) |
+| `*` | 404 "Page not found" with Home button | — | ✅ |
 
 🔒 = login required (see access table in §3).
 | `/login`, `/register` | see §3 | `/api/auth/*` | *(unverified)* |
@@ -137,34 +186,87 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 
 Booking statuses: `REQUESTED → DRIVER_ASSIGNED → ACCEPTED → DRIVER_REACHED → (OTP verified) → STARTED → COMPLETED → PAID`, or `CANCELLED`.
 
+**Payment vs status (since 2026-12-03):** payment sets `paid = true` and changes status to `PAID` **only if the ride is already `COMPLETED`** (`PaymentService.markPaid`). A prepaid trip keeps its trip status; when the driver completes it, `completeRide` sets `PAID` directly. Use the **`paid` flag** (not `status === "PAID"`) to ask "is it paid?" — revenue (`getTotalRevenue`), customer progress 💳 step, and cancel all do. Paid bookings cannot be cancelled by the customer (409; button hidden).
+
+**Driver trip rules (backend, `BookingService.getDriverTrip`):** each action needs the right status, else **409** "Not allowed: trip #N is X":
+`driver-accept`/`driver-reject` ← DRIVER_ASSIGNED · `driver-reached` ← ACCEPTED · `verify-otp` ← DRIVER_REACHED (wrong OTP → 400) · `start` ← DRIVER_REACHED + OTP verified · `complete` ← STARTED.
+
+**Driver earnings rule:** earning per trip = `totalFare − tollFees` (= base fare + driver bata). No GST is charged anywhere today; if GST is added later, exclude it too. Counted trips = status `COMPLETED`, or `PAID` with an `endTime` (old prepaid trips wrongly marked PAID are excluded). "Today" = ride `endTime` on today's server date.
+
 ### Driver
 | Route | Page | Status |
 |---|---|---|
-| `/driver/dashboard` | Enter Driver ID → load trips & earnings; Accept/Reject, Reached, Verify OTP, Start, Complete, Go Online/Offline, call/WhatsApp customer | *(unverified)*; L4; **Go Online button only appears inside a trip card** — a driver with no trips can't go online; "Completed Trips"/"Total KM" repeated on every card |
-| `/driver/earnings` | Enter Driver ID → total earnings, trips, km | *(unverified)*; no error handling (crashes to blank on bad ID / backend down) |
+| `/driver/dashboard` | Loads the logged-in driver via `GET /api/drivers/me` (no ID typing). Top card: name, Online/Offline toggle (real state), today / total earnings, trips, km. **Active trips** (DRIVER_ASSIGNED…STARTED) then **Recent trips** (last 20, newest first). Per trip: pickup time, return date, customer, route, fare, your earning, paid / collect cash, step buttons, call/WhatsApp. Auto-refresh every 15 s; inline success/error messages; confirm on Reject/Complete. | ✅ code done 2026-12-03 *(browser test pending)* |
+| `/driver/earnings` | Same summary + table of completed trips (date, route, km, fare, tolls, your earning) | ✅ code done *(browser test pending)* |
 | `/profile` | "Driver Profile" header link now points here (shows login user details) | ✅ |
+
+Driver API (all DRIVER+ADMIN, ownership-checked): `GET /api/drivers/me` (creates the driver record on first call for a DRIVER user; 404 for others) · `GET /api/drivers/{id}/bookings` (newest first) · `GET /api/drivers/{id}/completed-trips` · `GET /api/drivers/{id}/earnings` → `{ totalEarnings, todayEarnings, completedTrips, todayTrips, totalKm }` (**was a plain number before**) · `PUT /api/drivers/{id}/online` · `PUT /api/drivers/{id}/offline`.
+
+**Data notes (run in SQL yourself, not done automatically):**
+- Drivers created earlier by admin/SQL have no `user_id`, so the driver's login gets a **new empty** driver record on first `/me`. To keep the old record and its trips, link it **before** that driver logs in (or delete the new empty one first):
+  `UPDATE driver SET user_id = (SELECT id FROM users WHERE email = 'driver@example.com') WHERE id = <old driver id>;`
+  (table may be `driver` or `drivers` — check with `\dt`.)
+- Old prepaid trips stuck in `PAID` that never ran (`end_time IS NULL`) — put them back so a driver can run them:
+  `UPDATE bookings SET status = CASE WHEN driver_id IS NULL THEN 'REQUESTED' ELSE 'DRIVER_ASSIGNED' END WHERE status = 'PAID' AND end_time IS NULL;`
+
+#### Driver issues — review 2026-12-03 (code read of `DriverDashboard.js`, `DriverEarnings.js`, backend `DriverController/DriverService/BookingService/PaymentService`)
+Backend endpoints used: `GET /api/drivers/{id}/bookings`, `GET /api/drivers/{id}/earnings`, `PUT /api/drivers/{id}/online`, `PUT /api/drivers/{id}/offline`, `PUT /api/bookings/{id}/driver-accept|driver-reject|driver-reached|verify-otp?otp=|start|complete`.
+
+| # | Severity | Problem | Where | Status |
+|---|---|---|---|---|
+| D1 | 🔴 Critical | **Driver login isn't linked to a Driver record.** Login returns `users.id`, but trips use `drivers.id`; `Driver` has no `user`/`email` field. Driver must type an ID they don't know, can type any other driver's ID, and a newly registered DRIVER has no `drivers` row at all (nothing creates one — Admin Drivers page is local-only). (= L4) | backend `Driver.java`, `AuthController`; both driver pages | ✅ Fixed — `Driver.userId` link, `GET /api/drivers/me` (auto-creates record), ownership checks on all driver endpoints |
+| D2 | 🔴 Critical | **"Go Offline" never works.** Frontend always calls `PUT /drivers/{id}/online?status=<bool>`; backend ignores `status` and always sets online=true. Offline endpoint is `/offline`. | `DriverDashboard.js:114` | ✅ Fixed — calls `/online` or `/offline` |
+| D3 | 🔴 Critical | **Paying upfront overwrites trip status with `PAID`.** Customer pays right after booking → Razorpay verify / bank-transfer approval set `status = "PAID"` (no status check) → driver's trip jumps from DRIVER_ASSIGNED to PAID → no Accept/Reached/OTP/Start/Complete buttons; trip can never be run. Payment should only set `paid = true`. | backend `PaymentService.java:~366, ~518` (`:115` path requires COMPLETED, ok) | ✅ Fixed — `PaymentService.markPaid` (see "Payment vs status") |
+| D4 | 🟠 High | **Earnings wrong.** Backend sums only status `COMPLETED` (a completed-then-paid trip drops out) and **all time**; UI labels it "Today's Earnings". Frontend counts `COMPLETED`+`PAID` as completed, so with D3 unstarted prepaid trips are counted as completed trips and their km added to Total KM. Decided: earnings = fare without tolls (and without GST if ever added). | `DriverService.getDriverEarnings`, `DriverDashboard.js:102,163`, `DriverEarnings.js:22` | ✅ Fixed — summary object with today / total; fare − tolls |
+| D5 | 🟠 High | Online state not loaded — button always starts as "Go Online" even if the driver is already online in DB. | `DriverDashboard.js:9` | ✅ Fixed — state from `/me` and the toggle response |
+| D6 | 🟠 High | Go Online/Offline button is **inside every trip card** (repeated N times; hidden when driver has 0 trips, so a new driver can never go online → never gets auto-assigned). | `DriverDashboard.js:272` | ✅ Fixed — one toggle in the top card |
+| D7 | 🟠 High | No status guards in backend: accept/reached/verify-otp/start can be called in any order on any booking (e.g. accept a CANCELLED trip, reach before accept); no check that the booking belongs to the calling driver. | `BookingService.driverAcceptBooking`, `driverReached`, `verifyRideOtp`, `startRide` | ✅ Fixed — `getDriverTrip` status + owner checks (409 / 403); complete now needs STARTED |
+| D8 | 🟠 High | Accept / Reject / Reached / Complete ignore errors — no `res.ok` check, no try/catch, no feedback; failure looks like success. Errors that are shown use `res.text()` → Spring's raw JSON error blob (backend has no `@ExceptionHandler`, RuntimeException → 500). | `DriverDashboard.js:36-99` | ✅ Fixed — `driverApi.js` + `ApiException` `{message}`; inline messages |
+| D9 | 🟠 High | No auto-refresh — newly assigned trips/customer cancellations don't appear until "Load Driver Trips" is clicked again. | `DriverDashboard.js` | ✅ Fixed — refresh every 15 s and after each action |
+| D10 | 🟡 Medium | All trips shown in one list, unsorted, including CANCELLED/COMPLETED/PAID — with Call/WhatsApp buttons still on cancelled/finished trips. Should split Active vs History, newest first. | `DriverDashboard.js:169` | ✅ Fixed |
+| D11 | 🟡 Medium | "Completed Trips" and "Total KM" summary printed inside every trip card instead of once at top. | `DriverDashboard.js:183-184` | ✅ Fixed |
+| D12 | 🟡 Medium | Earnings page: no try/catch / `res.ok` check → blank/unchanged on bad ID or backend down; no trip list or date breakdown. | `DriverEarnings.js:9` | ✅ Fixed |
+| D13 | 🟡 Medium | Reject has no confirmation; one mis-tap unassigns the trip. | `DriverDashboard.js:213` | ✅ Fixed |
+| D14 | 🟢 Low | Missing fields on card: pickup date/time, return date, payment (paid / to collect). Driver can't tell when the trip is or whether to collect cash. | `DriverDashboard.js:170` | ✅ Fixed |
+| D15 | 🟢 Low | WhatsApp link always prefixes `91` (breaks if phone saved as `+91…`/`91…`); call/WhatsApp shown even if phone empty. | `DriverDashboard.js:194` | ✅ Fixed |
+| D16 | 🟢 Low | OTP input is free text (should be 4-digit numeric); earnings not formatted (`₹1234.5`). Header label "DriverDashboard" (no space). | `DriverDashboard.js:233`, `Header.js:130` | ✅ Fixed |
+| D17 | 🟢 Low | Drivers see the Home booking form (can book rides as a driver). | `Home` / `Header.js` | ❌ Open — decide if intended |
 
 ### Admin
 | Route | Page | Status |
 |---|---|---|
-| `/admin/dashboard` | totals, completed, cancelled, revenue + links | *(unverified)* |
-| `/admin/bookings` | all bookings table | *(unverified)*; read-only (cannot assign driver / change status) |
-| `/admin/drivers` | add driver, toggle AVAILABLE/BUSY | ❌ **hard-coded demo data in React state — nothing saved to backend; lost on refresh** |
-| `/admin/revenue` | same numbers as dashboard | *(unverified)*; no error handling |
-| `/admin/routes` | list/add/delete route pricing | *(unverified)* |
-| `/admin/customers` | customers derived from bookings (not from registered users) | *(unverified)* |
-| `/admin/payments` | paid bookings | *(unverified)* |
-| `/admin/coupons` | create/edit/delete coupons | *(unverified)*; not in header nav (only dashboard tile) |
+All admin pages use `AdminLayout` (side nav: Dashboard, Bookings, Drivers & Cars, Payments & Billing, Customers, Invoices, Route Pricing, Coupons) and show a red message instead of crashing when the API fails. Rebuilt 2026-12-03; screenshot-checked with mock data, *(unverified against real backend)*.
+
+| Route | Page | Backend |
+|---|---|---|
+| `/admin/dashboard` | Tiles in 3 groups — **Bookings** (need a driver, not confirmed, active, booked today, completed today, cancelled), **Fleet** (drivers / cars available), **Money** (collected today / month / all time, to collect, bank transfers to verify); each tile links to the filtered list. "Needs your attention" table with one action per booking. 30 s refresh. | `GET /api/admin/summary`, `GET /api/bookings` |
+| `/admin/bookings` | Filter `?view=all\|needs-driver\|unconfirmed\|active\|completed\|unpaid\|cancelled`, search `?q=` (id, name, phone, place, driver, car no.), `?open=<id>` opens the **booking panel**. Row button: Assign / Confirm / Open. 30 s refresh. | `GET /api/bookings`, `GET /api/admin/fleet` |
+| booking panel | Details + fare breakdown + OTP; **Assign driver & car** (only AVAILABLE drivers, only AVAILABLE cars of the booked type unless "Show all car types"); **WhatsApp confirmation** (editable prefilled text → opens `wa.me/91…` → marks `confirmationSentAt`), copy text, call; **Record payment** (Cash/UPI/Bank) when COMPLETED & unpaid; Invoice PDF; Cancel. | `PUT /bookings/{id}/assign`, `/confirmation-sent`, `POST /api/payments`, `PUT /bookings/{id}/cancel` |
+| `/admin/fleet` | **Drivers & Cars** tabs (`?tab=cars`). Free counts (cars free per type). Drivers: phone, licence, linked app login, online/last seen, availability (Available / On trip + booking link). Cars: number, type, details, RC/insurance, availability (Available / On trip / In service / Inactive). Add/Edit dialogs, Delete (409 if the driver/car has bookings). | `GET /api/admin/fleet`, `/api/drivers`, `/api/vehicles` CRUD |
+| `/admin/payments` | **Payments & Billing**: totals; bank transfers to verify (transaction ID, proof link, Approve/Reject); completed-but-unpaid trips with "Mark paid" (Cash/UPI/Bank); payment history with search, month filter, **Export CSV**, invoice per payment. | `GET /api/payments`, `/payments/pending`, `PUT /payments/{id}/approve\|reject`, `POST /api/payments` |
+| `/admin/customers` | Registered users + guest bookers merged (by email, else last 10 phone digits): trips (done/cancelled), paid, to collect, last booking; filters (registered, guest, has unpaid, repeat); Bookings and WhatsApp buttons. | `GET /api/admin/customers` |
+| `/admin/routes` | Add / delete fixed-route prices, search. | `/api/routes` |
+| `/admin/coupons` | Add / edit / delete coupons (code upper-cased, % must be 1–100), active pill. | `/api/coupons` |
+| `/admin/drivers`, `/admin/revenue` | Redirect to `/admin/fleet` and `/admin/dashboard` (old pages deleted: `AdminDrivers.js` had fake local data, `AdminRevenue.js` duplicated the dashboard). | — |
+
+**Business rules (backend `AdminService`):**
+- Driver/car **busy** = on a booking with status DRIVER_ASSIGNED, ACCEPTED, DRIVER_REACHED or STARTED. A car is assignable only when `vehicleStatus = ACTIVE` and not busy.
+- **Assign** needs both driver and car; booking must be REQUESTED / DRIVER_ASSIGNED / ACCEPTED (409 otherwise); driver/car busy on another booking → 409. Changing the driver sets status back to DRIVER_ASSIGNED (new driver must accept). Changing driver or car clears `confirmationSentAt` (send the confirmation again).
+- Driver form: name required, phone 10–12 digits; `accountEmail` (optional) must be an existing, not-yet-linked **DRIVER** user — this is how a driver record is linked to a login (replaces the SQL in §4 Driver).
+- Car form: number upper-cased without spaces and unique; cab type SWIFT / DZIRE / SUV / ERTIGA; status ACTIVE / SERVICE / INACTIVE.
+- Customers "to collect" = completed trips not paid; "paid" = sum of `paid` bookings.
+- Confirmation text (`buildConfirmationMessage`): booking id, name, pickup/drop, pickup time, trip type, car, driver + phone, ride OTP, fare + paid status, link to My Bookings, help phone.
 
 ---
 
 ## 5. Other known issues
 
-- **Hard-coded `http://localhost:8081`** still in ~20 page/service files (only Login/Register use `API_BASE`). Won't work on the Android app (phone's localhost) or in production. Replace with `API_BASE` from `src/services/auth.js` and set `REACT_APP_API_URL` in `.env`. ⚠ The auth interceptor only adds the token to URLs starting with `API_BASE`, so if `REACT_APP_API_URL` is changed before these files are migrated, their requests will go out **without** the token.
+- **API URL:** all used pages now use `API_BASE` (fixed 2026-12-03). `localhost` remains only in **unused** files (`PaymentComponent`, `RatingComponent`, `analyticsApi`, `AuthService`, `DriverService`, `RouteService`, `socketService`) and the default in `auth.js`. Set `REACT_APP_API_URL` in `.env` for Android/production.
 - Port mismatch: `DriverService.js`, `socketService.js`, `RatingComponent.js` use **8080** (currently unused, but live tracking via WebSocket would hit the wrong port).
 - `BookingService.js` imports `./api`, which doesn't exist (unused, so build passes).
 - `BookingSection.js:25-100` contains a hard-coded list of real driver names and phone numbers (unused) — personal data in source code.
-- Header "Download App" links to `/downloads/yrdtaxi-android.apk` / `.exe` — `public/downloads/` does not exist → 404.
+- ~~Header "Download App" 404 links~~ — removed from the header 2026-12-03 (no APK published yet).
+- Footer "Tariff" pointed at missing `/tariff` → now `/#tariff`; Login/Register links hidden when logged in.
 - `react-i18next` is used but i18next is never initialised; no translations exist.
 - Live driver tracking (`LiveDriverMap`, `TrackingComponent`) and Google Maps (`BookingForm`, key is `"YOUR_GOOGLE_MAP_KEY"`) are not wired into any page.
 - Header brand text has a stray quote: `TrustedRide"` (`Header.js:94`).
@@ -196,7 +298,9 @@ Start backend on 8081 and frontend with `npm start` first. Tick each item after 
 - [ ] Logged-out user opens `/admin/dashboard` directly → should be redirected to login (L2)
 - [ ] CUSTOMER opens `/admin/*` or `/driver/*` → should be denied (L2)
 - [ ] DRIVER opens `/admin/*` → should be denied
-- [ ] Edit `role` in DevTools localStorage → page may open, but backend must return 401/403 for its data
+- [ ] Edit `role` in DevTools localStorage → page may open, but API calls return 403 (no data)
+- [ ] Call an admin API with curl and no token → 401; with a CUSTOMER token → 403
+- [ ] Restart backend without `JWT_SECRET` → users are logged out (expected); with it set → stay logged in
 - [ ] API calls carry `Authorization: Bearer <token>` (Network tab) (L3)
 - [ ] Expired/invalid token → auto logout (L7) → redirected to `/login?expired=1` with message
 - [ ] Logged-out desktop header shows Login/Register links (L10)
@@ -212,41 +316,60 @@ Start backend on 8081 and frontend with `npm start` first. Tick each item after 
 - [ ] Razorpay: close popup / failed payment → clear message, booking stays unpaid
 - [ ] Bank transfer option shows bank details and submits
 - [ ] Payment success page downloads invoice PDF
-- [ ] Booking History: search by phone shows bookings; status text correct; auto-refresh works
+- [ ] My Bookings: bookings made with the login email load automatically; progress steps, car, driver, OTP correct; auto-refresh works; "find by mobile number" shows bookings made with another email
 - [ ] Booking History: cancel booking works and status becomes CANCELLED
-- [ ] Booking History: WhatsApp tracking button opens WhatsApp
+- [ ] My Bookings: Call / WhatsApp driver on active trips; invoice PDF downloads for a paid booking (and is refused for someone else's booking)
 - [ ] Invoice page shows only *this* customer's booking; Print/PDF works
 - [ ] Rating page submits rating
 - [ ] Profile shows name/email/mobile (L6) — depends on fields backend returns at login
 - [ ] Contact & About pages render; phone link dials
 - [ ] Dark/light theme toggle works and persists after refresh
-- [ ] Unknown URL shows "Page Not Found"
+- [ ] Unknown URL shows "Page not found" with a Home button
 
 ### C. Driver
-- [ ] Dashboard loads trips for the **logged-in** driver automatically (L4) — currently manual ID
-- [ ] Invalid Driver ID → "Driver data not found"
-- [ ] Go Online / Go Offline works **even with zero trips** — currently button hidden
-- [ ] DRIVER_ASSIGNED trip: Accept → ACCEPTED; Reject → removed/unassigned
-- [ ] ACCEPTED: "Driver Reached" → DRIVER_REACHED
-- [ ] Wrong OTP → error; correct OTP → "OTP Verified"
-- [ ] Start Ride only after OTP → STARTED
-- [ ] Complete Ride → COMPLETED; earnings update
-- [ ] Call Customer / Message Customer (WhatsApp) links work
-- [ ] Earnings page shows total, completed trips, total km; handles bad ID without blank screen
-- [ ] Driver Profile link opens `/profile`
-- [ ] Customer's Booking History reflects each driver status change
+Restart the backend first (new `driver.user_id` column). Link any existing driver record to its login first (SQL in §4 Driver).
+- [ ] New DRIVER registers → logs in → dashboard opens with their name, no ID box, "No active trips" (D1)
+- [ ] Existing linked driver sees only their own trips (D1)
+- [ ] DRIVER calling another driver's id (`/api/drivers/<other>/bookings` with their token) → 403 (D1)
+- [ ] Go Online with zero trips → badge 🟢 Online; reload → still Online (D5, D6)
+- [ ] Go Offline → 🔴 Offline; check DB `online = false` (D2)
+- [ ] While online, a new customer booking is auto-assigned and appears within ~15 s without reload (D9)
+- [ ] Customer pays upfront (Razorpay / approved bank transfer) → trip stays DRIVER_ASSIGNED, card shows "✅ Paid online" (D3)
+- [ ] Unpaid trip card shows "💵 Collect ₹X from customer" (D14)
+- [ ] DRIVER_ASSIGNED: Accept → ACCEPTED; Reject asks to confirm → trip leaves the list (D13)
+- [ ] ACCEPTED: "I've Reached Pickup" → DRIVER_REACHED
+- [ ] OTP box takes only 4 digits; wrong OTP → red "Invalid OTP"; right OTP → Start Ride button (D16)
+- [ ] Start Ride → STARTED; Complete Ride (confirm) → COMPLETED, or PAID if prepaid
+- [ ] Trip moves from Active to Recent trips; today's earnings / trips / km update (D4, D10, D11)
+- [ ] Earnings = fare − tolls (e.g. fare ₹2,000 incl. ₹200 tolls → ₹1,800) (D4)
+- [ ] Old trip completed and later paid still counts in earnings (D4)
+- [ ] Double-click / out-of-order action (e.g. two tabs) → readable 409 message, not a crash (D7, D8)
+- [ ] Backend stopped → red error message, page doesn't go blank (D8, D12)
+- [ ] Call / WhatsApp buttons only on active trips; WhatsApp opens the correct number for `98765…`, `+91 98765…`, `919876…` (D15)
+- [ ] Earnings page: summary + completed-trips table, newest first
+- [ ] Driver Profile link opens `/profile`; header shows "Driver Dashboard"
+- [ ] Customer's Booking History reflects each driver status change; 💳 step lit when paid; no Cancel button on a paid booking
+- [ ] Admin revenue includes prepaid trips that are not finished yet (revenue now = all `paid` bookings)
 
 ### D. Admin
-- [ ] Dashboard shows total / completed / cancelled / revenue matching backend data
-- [ ] Bookings table lists all bookings with driver, status, fare, paid
-- [ ] Drivers: add driver is **saved to backend** and survives refresh — currently NOT (local demo data)
-- [ ] Drivers: toggle AVAILABLE/BUSY persists — currently NOT
-- [ ] Revenue page numbers match dashboard
-- [ ] Route pricing: add route → appears; delete → removed; persists after refresh
-- [ ] Customers list: correct names, phones, booking counts
-- [ ] Payments list shows only paid bookings
-- [ ] Coupons: create, edit, delete; coupon applies on customer side
-- [ ] Every admin page shows a message (not blank/crash) when backend is down
+Restart the backend first (new columns + `/api/admin/*`).
+- [ ] Drivers & Cars: add a driver (name, phone, licence) → appears, survives refresh; bad phone → message
+- [ ] Link a driver to a DRIVER login via "Driver app login (email)"; non-driver / unknown / already-linked email → message
+- [ ] Add cars of each type; set one "In service" → shows In service and can't be assigned
+- [ ] Customer books a ride → Dashboard "Need a driver" = 1 → click → Bookings filtered → Assign
+- [ ] Booking panel lists only free drivers and free cars of the booked type; "Show all car types" widens the list
+- [ ] Save assignment → status Driver assigned; driver & car show "On trip" in Drivers & Cars; driver sees the trip and "Car to take"
+- [ ] Assign the same driver/car to a second booking → 409 message
+- [ ] "Send on WhatsApp" opens WhatsApp with the confirmation text to the customer's number; row badge changes to Confirmed; Dashboard "Not confirmed" drops
+- [ ] Change the driver → booking needs confirmation again; old driver becomes Available
+- [ ] Trip completed unpaid → appears in Payments "Completed trips not yet paid" and Dashboard "To collect"; Mark paid (Cash) → gone, booking Paid
+- [ ] Bank transfer from customer → "Bank transfers to verify"; Approve → booking paid; Reject → stays unpaid
+- [ ] Payment history: search, month filter, Export CSV opens in Excel; Invoice downloads PDF
+- [ ] Customers: registered and guest customers listed once each; counts, paid, to collect correct; Bookings button filters bookings
+- [ ] Delete a driver/car with bookings → 409 message; without bookings → deleted
+- [ ] Route pricing and coupons: add / edit / delete; coupon applies on customer side
+- [ ] Every admin page shows a red message (not blank/crash) when backend is down
+- [ ] `/admin/drivers` and `/admin/revenue` redirect
 
 ### E. Cross-cutting
 - [ ] All pages usable at 360–400 px width (mobile sidebar opens/closes)
@@ -260,8 +383,10 @@ Start backend on 8081 and frontend with `npm start` first. Tick each item after 
 
 ## 7. Suggested fix order
 1. ~~**Auth:** register role, route guards, auth header, 401 handling~~ (done — see §3).
-2. **Config:** replace all hard-coded `http://localhost:8081` with `API_BASE` from `src/services/auth.js`; add `.env` with `REACT_APP_API_URL`.
-3. **Identity:** Profile done. Still to do: use the logged-in user (`getUser()` / a `/api/auth/me` endpoint) for Driver ID (L4) and customer bookings (L5) instead of typed IDs/phones.
-4. **Admin Drivers:** connect to backend CRUD.
-5. ~~Header login-state links~~ (done). Backend: reject ADMIN on register, enforce role on every endpoint, filter bookings by token user.
-6. Cleanup: delete unused components/services, stray `{` file, hard-coded driver list; fix lint warnings.
+2. ~~**Config:** hard-coded URLs~~ (done for used files) — still add `.env` with `REACT_APP_API_URL` for Android/production.
+3. **Identity:** Profile done; driver identity done (L4/D1). Still to do: customer bookings by the logged-in user (L5) instead of typed phone.
+4. ~~**Driver pages (D1–D16)**~~ (code done 2026-12-03) → **browser-test** with QA §C after restarting the backend; run the data SQL in §4 Driver. D17 (drivers see booking form) still to decide.
+5. ~~**Admin business pages** (fleet, assignment, confirmation, billing, customers) + UI for all roles~~ (done 2026-12-03) → **browser-test** with QA §D against the restarted backend.
+6. ~~Header login-state links~~ ~~Backend: reject ADMIN on register, hash passwords, JWT + role checks~~ ~~link Driver ↔ User~~ ~~invoice PDF access~~ (done). Backend still: fix DB name `yrdTaxi` + make WhatsApp env vars optional; set `JWT_SECRET`; use `ApiException` in other services (PaymentService still throws RuntimeException → 500).
+6b. Ideas not built: automatic WhatsApp sending via the WhatsApp Business API (today the admin presses Send), customer phone on register (L13), live GPS tracking on the map.
+7. Cleanup: delete unused components/services, stray `{` file, hard-coded driver list; fix lint warnings.

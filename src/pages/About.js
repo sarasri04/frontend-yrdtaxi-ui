@@ -57,7 +57,7 @@ function About() {
             <p>
               YRD Taxi was founded with one clear goal — to provide the people of Tamil Nadu
               with a taxi service they can truly rely on. What started as a small fleet of
-              cars in Chennai has grown into a trusted transportation network spanning
+              cars in Thuraiyur has grown into a trusted transportation network spanning
               25+ cities across the state.
             </p>
             <p>
@@ -93,7 +93,7 @@ function About() {
             </div>
             <div className="about-info-row">
               <span className="about-info-label">Headquarters</span>
-              <span className="about-info-value">Chennai, Tamil Nadu</span>
+              <span className="about-info-value">Thuraiyur, Tiruchirappalli, Tamil Nadu</span>
             </div>
             <div className="about-info-row">
               <span className="about-info-label">Service Area</span>
@@ -105,7 +105,7 @@ function About() {
             </div>
             <div className="about-info-row">
               <span className="about-info-label">Car Types</span>
-              <span className="about-info-value">Sedan, Etios, SUV, Innova</span>
+              <span className="about-info-value">Swift, Dizre, SUV, Ertiga</span>
             </div>
             <div className="about-info-row">
               <span className="about-info-label">Availability</span>
@@ -113,11 +113,11 @@ function About() {
             </div>
             <div className="about-info-row">
               <span className="about-info-label">Contact</span>
-              <span className="about-info-value">+91 81100 02300</span>
+              <span className="about-info-value">+91 78714 77770</span>
             </div>
             <div className="about-info-row">
               <span className="about-info-label">Email</span>
-              <span className="about-info-value">booking@yrdtaxi.com</span>
+              <span className="about-info-value">yrddd7777@gmail.com</span>
             </div>
           </div>
 
@@ -187,7 +187,7 @@ function About() {
               <p>
                 YRD Taxi was born out of a personal frustration with unreliable and
                 overpriced taxi services. We launched with just 5 cars and a small
-                team in Chennai, focused on one thing: showing up on time and treating
+                team in Thuraiyur, focused on one thing: showing up on time and treating
                 every passenger with respect.
               </p>
             </div>
@@ -198,7 +198,7 @@ function About() {
               <h3>Expanded to 10 Major Tamil Nadu Cities</h3>
               <p>
                 Despite challenging times, our fleet grew to 25 vehicles and we expanded
-                operations to Coimbatore, Madurai, Trichy, Salem and Tirunelveli. Our
+                operations to Chennai Coimbatore, Madurai, Trichy, Salem and Tirunelveli. Our
                 commitment to safety and reliability earned us a 4.7-star average rating
                 from passengers.
               </p>

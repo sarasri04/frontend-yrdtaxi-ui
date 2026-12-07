@@ -12,13 +12,13 @@ function Contact() {
         <div className="contact-info-card">
           <div className="contact-icon">📞</div>
           <h4>Phone</h4>
-          <p><a href="tel:+918110002300">+91 81100 02300</a></p>
+          <p><a href="tel:+917871477770">+91 78714 77770</a></p>
         </div>
 
         <div className="contact-info-card">
           <div className="contact-icon">✉</div>
           <h4>Email</h4>
-          <p><a href="mailto:booking@yrdtaxi.com">booking@yrdtaxi.com</a></p>
+          <p><a href="mailto:yrddd7777@gmail.com">yrddd7777@gmail.com</a></p>
         </div>
 
         <div className="contact-info-card">

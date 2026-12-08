@@ -3,7 +3,6 @@ import HeroSection from "../components/HeroSection";
 import BookingSection from "../components/BookingSection";
 import Features from "../components/Features";
 import Tariffs from "../components/Tariffs";
-import { useTranslation } from "react-i18next";
 
 
 import RoutesSection from "../components/RoutesSection";
@@ -11,7 +10,6 @@ import RoutesSection from "../components/RoutesSection";
 
 function Home() {
 
-   const { t } = useTranslation();
 
    
   return (

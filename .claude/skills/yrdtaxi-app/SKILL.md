@@ -49,7 +49,7 @@ Taxi booking web app (also packaged for Android via Capacitor) used by three rol
 | Git | Two repos: this one and `../yrdtaxi-backend` (both push to `main` on GitHub). **Run `git pull --rebase origin main` before pushing** — another machine also pushes to `main`, and a missed pull caused a rebase conflict on 2026-12-04. |
 | DB | PostgreSQL 17, DB `yrdTaxi`, user `postgres` (password in backend `application.properties`). psql: `"C:/Program Files/PostgreSQL/17/bin/psql" -h localhost -U postgres -d yrdTaxi` |
 
-Build currently compiles **with lint warnings only** (unused vars in `BookingSection.js`, `Home.js`).
+Build compiles with **no warnings** (dead code in `BookingSection.js`/`Home.js` removed 2026-12-08).
 
 ---
 
@@ -275,7 +275,6 @@ All admin pages use `AdminLayout` (side nav: Dashboard, Bookings, Drivers & Cars
 - **API URL:** all used pages now use `API_BASE` (fixed 2026-12-03). `localhost` remains only in **unused** files (`PaymentComponent`, `RatingComponent`, `analyticsApi`, `AuthService`, `DriverService`, `RouteService`, `socketService`) and the default in `auth.js`. Set `REACT_APP_API_URL` in `.env` for Android/production.
 - Port mismatch: `DriverService.js`, `socketService.js`, `RatingComponent.js` use **8080** (currently unused, but live tracking via WebSocket would hit the wrong port).
 - `BookingService.js` imports `./api`, which doesn't exist (unused, so build passes).
-- `BookingSection.js:25-100` contains a hard-coded list of real driver names and phone numbers (unused) — personal data in source code.
 - ~~Header "Download App" 404 links~~ — removed from the header 2026-12-03 (no APK published yet).
 - Footer "Tariff" pointed at missing `/tariff` → now `/#tariff`; Login/Register links hidden when logged in.
 - `react-i18next` is used but i18next is never initialised; no translations exist.
@@ -388,7 +387,7 @@ Restart the backend first (new columns + `/api/admin/*`).
 - [ ] API base URL configurable via `.env` (not hard-coded localhost)
 - [ ] Android (Capacitor) build runs with Node ≥ 22 and reaches the real backend URL
 - [ ] "Download App" links point to real files
-- [ ] `npm run build` succeeds with no lint warnings
+- [x] `npm run build` succeeds with no lint warnings (2026-12-08)
 
 ---
 

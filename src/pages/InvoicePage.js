@@ -16,6 +16,20 @@ function bookingsUrlForCurrentUser() {
   return email ? `${API_URL}/customer/email/${encodeURIComponent(email)}` : null;
 }
 
+const sameEmail = (a, b) =>
+  String(a ?? "").trim().toLowerCase() !== "" &&
+  String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+
+// Defence in depth: a customer only ever keeps bookings made with their own email,
+// even if the server (or a stale cache) returns more.
+function onlyMine(list) {
+  if (getRole() === "ADMIN") return list;
+  const email = getUser()?.email;
+  return list.filter((b) => sameEmail(b.customerEmail ?? b.email, email));
+}
+
+// Bookings saved in this browser are shared by everyone who used it (guests and
+// other accounts) — always pass the result through onlyMine().
 function readLocalBookings() {
   try {
     const stored = JSON.parse(localStorage.getItem("yrdBookings") || "[]");
@@ -152,7 +166,7 @@ function InvoicePage() {
     setLoading(true);
     setApiWarning("");
 
-    const localBookings = readLocalBookings();
+    const localBookings = onlyMine(readLocalBookings());
 
     try {
       const url = bookingsUrlForCurrentUser();
@@ -187,7 +201,7 @@ function InvoicePage() {
         merged.set(key, normalized);
       });
 
-      serverBookings.forEach((booking, index) => {
+      onlyMine(serverBookings).forEach((booking, index) => {
         const normalized = normalizeBooking(booking, index);
         const key = String(normalized.bookingId);
         merged.set(key, normalized);
@@ -452,7 +466,7 @@ function InvoicePage() {
 
   return (
     <div className="invoice-wrapper">
-      <h2>YRD TAXI - All Invoices</h2>
+      <h2>YRD TAXI - {getRole() === "ADMIN" ? "All Invoices" : "My Invoices"}</h2>
       <p>VALGA VALAMUDAN · TRUSTED RIDES</p>
 
       <div className="invoice-toolbar">

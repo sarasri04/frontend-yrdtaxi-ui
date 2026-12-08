@@ -164,8 +164,6 @@ function BookingHistory() {
   const email = user?.email || "";
 
   const [bookings, setBookings] = useState([]);
-  const [phone, setPhone] = useState("");
-  const [phoneResults, setPhoneResults] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -194,26 +192,6 @@ function BookingHistory() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const searchByPhone = async (e) => {
-    e.preventDefault();
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10) {
-      setNotice({ type: "error", text: "Enter the 10-digit mobile number used for the booking." });
-      return;
-    }
-    setNotice(null);
-    try {
-      const list = await apiGet(
-        `/bookings/customer/phone/${encodeURIComponent(digits.slice(-10))}`,
-        "Could not search bookings."
-      );
-      const ids = new Set(bookings.map((b) => b.id));
-      setPhoneResults((Array.isArray(list) ? list : []).filter((b) => !ids.has(b.id)).sort((a, b) => b.id - a.id));
-    } catch (err) {
-      setNotice({ type: "error", text: err.message });
-    }
-  };
-
   const cancel = async (b) => {
     if (!window.confirm(`Cancel booking #${b.id}?`)) return;
     setBusyId(b.id);
@@ -221,7 +199,6 @@ function BookingHistory() {
       await apiPut(`/bookings/${b.id}/cancel`, null, "Could not cancel the booking.");
       setNotice({ type: "ok", text: `Booking #${b.id} cancelled.` });
       load();
-      setPhoneResults(null);
     } catch (e) {
       setNotice({ type: "error", text: e.message });
     } finally {
@@ -283,23 +260,10 @@ function BookingHistory() {
         </>
       )}
 
-      <div className="panel">
-        <h3>Booked with a different email?</h3>
-        <form className="toolbar" style={{ marginBottom: 0 }} onSubmit={searchByPhone}>
-          <input
-            type="tel"
-            inputMode="tel"
-            placeholder="Mobile number used for the booking"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <button className="btn btn-secondary">Find bookings</button>
-        </form>
-        {phoneResults && phoneResults.length === 0 && (
-          <p className="muted" style={{ marginTop: 10 }}>No other bookings found for this number.</p>
-        )}
-      </div>
-      {phoneResults && phoneResults.length > 0 && renderCards(phoneResults)}
+      <p className="muted">
+        Booked with a different email or as a guest? Call YRD TAXI support and we'll help
+        you with that booking.
+      </p>
     </div>
   );
 }

@@ -23,6 +23,11 @@ Taxi booking web app (also packaged for Android via Capacitor) used by three rol
 > the new endpoints and columns (`driver.user_id`, `driver.license_number`, `vehicle.cab_type`,
 > `bookings.vehicle_id`, `bookings.confirmation_sent_at`; `ddl-auto=update` adds them).
 >
+> **2026-12-04:** UI work pushed to GitHub `main` as commit `efeaf4b` "ui changes", rebased onto
+> `0948ed2` "Update YRD TAXI frontend" (that commit changed `App.js`, `Login.js`, `auth.js`,
+> `global.css`). Only `App.js` conflicted — kept both sides (see §2). Build + 15 tests OK after merge.
+> An ADMIN login now exists in the local DB (users id 3, added 2026-12-03 — see §3 "Admin account").
+>
 > Phase 1 (2026-12-03): driver pages rebuilt + backend driver fixes (D1–D16, §4 Driver).
 >
 > Earlier (2026-12-01): login & route security fixes — see §3. Added
@@ -41,6 +46,8 @@ Taxi booking web app (also packaged for Android via Capacitor) used by three rol
 | Node | 20 works for the web app; **Node ≥ 22 required** by `@capacitor/cli` for Android builds |
 | Backend | Spring Boot API expected at `API_BASE` (default **http://localhost:8081**); all used pages now go through `API_BASE` |
 | Payments | Razorpay checkout script loaded at runtime in `PaymentPage.js`; key comes from backend |
+| Git | Two repos: this one and `../yrdtaxi-backend` (both push to `main` on GitHub). **Run `git pull --rebase origin main` before pushing** — another machine also pushes to `main`, and a missed pull caused a rebase conflict on 2026-12-04. |
+| DB | PostgreSQL 17, DB `yrdTaxi`, user `postgres` (password in backend `application.properties`). psql: `"C:/Program Files/PostgreSQL/17/bin/psql" -h localhost -U postgres -d yrdTaxi` |
 
 Build currently compiles **with lint warnings only** (unused vars in `BookingSection.js`, `Home.js`).
 
@@ -51,7 +58,9 @@ Build currently compiles **with lint warnings only** (unused vars in `BookingSec
 ```
 src/
   index.js            setupAuthInterceptors() → ThemeProvider → App
-  App.js              BrowserRouter → Header, <main class="app-main">routes</main>, Footer; imports styles/ui.css
+  App.js              BrowserRouter → div.app-shell (full-height flex column, global.css) → Header,
+                      <main class="app-content app-main">routes</main>, Footer; imports global.css + ui.css
+                      (app-content = flex:1 so the footer stays at the bottom; app-main = ui.css base styles)
   routes.js           ALL routes, wrapped in ProtectedRoute by role (see §3);
                       /admin/drivers → /admin/fleet, /admin/revenue → /admin/dashboard (redirects)
   auth.test.js        tests for route guards + auth interceptors
@@ -134,7 +143,7 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 | L2 | 🔴 Critical | No route protection | ✅ Fixed (`ProtectedRoute`) **and backend** role checks — editing `role` in localStorage only shows empty admin pages; the API returns 401/403. |
 | L3 | 🔴 Critical | Token never sent / fake token | ✅ Fixed — frontend sends the token; backend issues and verifies real JWTs. Invoice PDF stays public because `window.open` can't send headers. |
 | L4 | 🟠 High | Driver types Driver ID manually (can view other drivers) | ✅ Fixed 2026-12-03 — `GET /api/drivers/me` + backend ownership checks (see D1) |
-| L5 | 🟠 High | Bookings looked up by phone only | ⚠ Partly — page now requires login, but any logged-in customer can still search any phone. Needs backend to filter by the token's user. |
+| L5 | 🟠 High | Bookings looked up by phone only; customers could see other people's bookings/invoices | ✅ Fixed 2026-12-08 — every customer view is by **account email**: `/customer/phone/*` is ADMIN-only (403), JSON invoice / cancel / rating check ownership (`AuthUser.canAccessBooking`), a logged-in customer's new booking is forced to their account email (backend + read-only field in BookingSection). Invoice page no longer shows other people's bookings cached in browser localStorage (`yrdBookings`), and logout clears that cache. |
 | L6 | 🟠 High | Profile always blank | ✅ Fixed — reads `user` from login (shows name, mobile/phone, email, role if backend returns them) |
 | L7 | 🟡 Medium | No 401 / expiry handling | ✅ Fixed |
 | L8 | 🟡 Medium | Logout left `user` behind | ✅ Fixed |
@@ -148,13 +157,15 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 - Code: `controller/AuthController.java`, `config/PasswordConfig.java` (BCrypt `PasswordEncoder` bean via `spring-security-crypto` only — **no** Spring Security filter chain, endpoints are not locked).
 - **Register:** name/email required, password ≥ 6, role `CUSTOMER` (default) or `DRIVER` only; `ADMIN` → 403. Password stored as **BCrypt hash**.
 - **Login:** unknown email and wrong password both return **401 "Invalid email or password"**. Old plain-text passwords still work and are **re-hashed on first successful login**.
-- **No default admin.** Create one by registering, then in SQL: `UPDATE users SET role = 'ADMIN' WHERE email = '...';`
+- **Admin account:** no default admin in code (register can't create one). Local DB has one ADMIN (users id 3, added 2026-12-03 at the owner's request; email/password known to the owner — **never write passwords in this file**, it is pushed to GitHub). To add another admin, either register then `UPDATE users SET role = 'ADMIN' WHERE email = '...';`, or insert directly with a **BCrypt hash** (never plain text), e.g. generate it with the backend's own library:
+  `java -cp ~/.m2/repository/org/springframework/security/spring-security-crypto/7.0.3/spring-security-crypto-7.0.3.jar Hash.java <password>` where `Hash.java` prints `org.springframework.security.crypto.bcrypt.BCrypt.hashpw(args[0], BCrypt.gensalt(10))`, then
+  `INSERT INTO users (name, email, password, role) VALUES ('Admin', '<email>', '<$2a$10$… hash>', 'ADMIN');` and verify with `POST /api/auth/login` → `"role":"ADMIN"`.
 - **JWT:** login returns a signed HS256 JWT (`security/JwtService.java`; claims `sub`=email, `uid`, `name`, `role`; 24 h). Secret from env **`JWT_SECRET`** (32+ chars) — if unset a random key is used and everyone is logged out on restart. Expiry: `JWT_EXPIRATION_MS`.
 - **Role checks:** `security/JwtAuthInterceptor.java` (registered in `config/AuthWebConfig.java` for `/api/**`) enforces **`security/AccessRules.java`** — one table: PUBLIC (auth, guest booking create, payment create-order/verify/bank-transfer, bank-details GET, coupon apply, routes GET, ratings/driver location GET, invoice PDF), CUSTOMER+ADMIN (`/bookings/customer/**`, cancel, invoice JSON, POST ratings), DRIVER+ADMIN (driver bookings/earnings/online/location, booking accept/reached/verify-otp/start/complete). **Anything not listed is ADMIN-only** — add a rule when adding a non-admin endpoint. 401 = not logged in / bad token; 403 = wrong role. Not Spring Security (that was removed in commit `dfe210f`); OPTIONS preflight passes through.
 - Controllers can read the caller with `AuthUser.from(request)`. Used by `GET /api/bookings/customer/email/{email}` — customers may only query their own email (admins any).
 - **Driver ownership (2026-12-03):** `Driver.userId` (column `user_id`, unique, hidden from JSON) links a driver record to a `users` row. `DriverService.getOwnedDriver/checkOwner` and `BookingService.getDriverTrip` make a DRIVER caller only touch their own record and trips assigned to them (ADMIN may use any) → 403 otherwise.
 - **Errors:** `exception/ApiException` (+ `ApiExceptionHandler`) returns `{ "message": "..." }` with 400/403/404/409. Only used by the driver/booking code so far; other `RuntimeException`s still give Spring's default 500.
-- ⚠ Still open: `/customer/phone/{phone}` any customer can query any phone; WebSocket `/ws` is not authenticated; CORS allows only `http://localhost:3000`; customer cancel doesn't check the booking belongs to the caller.
+- ⚠ Still open: WebSocket `/ws` is not authenticated; CORS allows only `http://localhost:3000`. Ownership rule for customers = `AuthUser.canAccessBooking(booking.customerEmail)` (admins always true) — use it for any new per-booking customer endpoint.
 - **Invoice PDF (fixed 2026-12-03):** `GET /api/bookings/{id}/invoice/pdf` is CUSTOMER+ADMIN; a customer only gets bookings whose `customerEmail` equals their login email (else 403). Frontend downloads it with the token via `downloadInvoicePdf()` in `services/api.js` (never `window.open`). Guests are asked to log in.
 - **Admin endpoints (2026-12-03):** `GET /api/admin/summary | fleet | customers` (`AdminController` → `AdminService`), `PUT /api/bookings/{id}/assign {driverId, vehicleId}`, `PUT /api/bookings/{id}/confirmation-sent`, `GET /api/payments` (all), drivers `POST/PUT/DELETE /api/drivers` `{name, phone, licenseNumber, accountEmail}`, vehicles `POST/PUT/DELETE /api/vehicles`. All ADMIN-only by default (`/api/admin/**` is listed explicitly).
 - ⚠ Backend config issues found 2026-12-01 (pre-existing, **not changed**): `application.properties` points to DB `yrdtaxi` but the real DB is **`yrdTaxi`** (startup fails); `WHATSAPP_*` env vars are required or startup fails. Verified run: `mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--spring.datasource.url=jdbc:postgresql://localhost:5432/yrdTaxi"` with `WHATSAPP_PHONE_NUMBER_ID/ACCESS_TOKEN/ADMIN_NUMBER/WEBHOOK_VERIFY_TOKEN` set.
@@ -173,7 +184,7 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 | `/payment` | PaymentPage (Razorpay + bank transfer) | `/api/bank-details`, `/api/payments/create-order`, `/verify`, `/bank-transfer` | *(unverified)* |
 | `/payment-success` | PaymentSuccessPage — success / "submitted for verification" (bank transfer), invoice PDF if logged in, else "Log in to track" | invoice PDF | *(unverified)* |
 | `/success` | SuccessPage | — | ⚠ only reached from unused PaymentComponent |
-| `/booking-history` 🔒 "My Bookings" | loads bookings for the **login email** automatically (15 s refresh); "Upcoming & active" + "Past" trip cards with progress steps (Booked → Driver → At pickup → On trip → Completed → Paid), assigned car, driver call/WhatsApp, ride OTP, Pay, invoice PDF, rate, cancel (REQUESTED/DRIVER_ASSIGNED/ACCEPTED, unpaid only); extra "find by mobile number" box for bookings made with another email | `/api/bookings/customer/email/{email}`, `/customer/phone/{phone}`, `/cancel`, `/invoice/pdf` | *(unverified)*; L5 phone search still open |
+| `/booking-history` 🔒 "My Bookings" | loads bookings for the **login email** automatically (15 s refresh); "Upcoming & active" + "Past" trip cards with progress steps (Booked → Driver → At pickup → On trip → Completed → Paid), assigned car, driver call/WhatsApp, ride OTP, Pay, invoice PDF, rate, cancel (REQUESTED/DRIVER_ASSIGNED/ACCEPTED, unpaid only); phone search removed (bookings with another email/guest → call support) | `/api/bookings/customer/email/{email}`, `/cancel`, `/invoice/pdf` | *(unverified)* |
 | `/invoice` 🔒 | InvoicePage (print/PDF) | ADMIN: `GET /api/bookings`; CUSTOMER: `GET /api/bookings/customer/email/{account email}`; merged with localStorage | *(unverified)*; only bookings made with the **same email as the account** show from the server. Fixed crash when a booking has a driver object (2026-12-03) |
 | `/rating` 🔒 | RatingPage — star picker + review; empty state links to My Bookings | `POST /api/ratings` | *(unverified)* |
 | `/profile` 🔒 | ProfilePage — avatar, name, role, email, mobile; link to My Bookings / dashboard | — | ✅ (fields depend on backend login response) |
@@ -316,7 +327,7 @@ Start backend on 8081 and frontend with `npm start` first. Tick each item after 
 - [ ] Razorpay: close popup / failed payment → clear message, booking stays unpaid
 - [ ] Bank transfer option shows bank details and submits
 - [ ] Payment success page downloads invoice PDF
-- [ ] My Bookings: bookings made with the login email load automatically; progress steps, car, driver, OTP correct; auto-refresh works; "find by mobile number" shows bookings made with another email
+- [ ] My Bookings: bookings made with the login email load automatically; progress steps, car, driver, OTP correct; auto-refresh works; another customer's bookings/invoices never appear (also on the Invoices page with a shared browser)
 - [ ] Booking History: cancel booking works and status becomes CANCELLED
 - [ ] My Bookings: Call / WhatsApp driver on active trips; invoice PDF downloads for a paid booking (and is refused for someone else's booking)
 - [ ] Invoice page shows only *this* customer's booking; Print/PDF works
@@ -384,7 +395,7 @@ Restart the backend first (new columns + `/api/admin/*`).
 ## 7. Suggested fix order
 1. ~~**Auth:** register role, route guards, auth header, 401 handling~~ (done — see §3).
 2. ~~**Config:** hard-coded URLs~~ (done for used files) — still add `.env` with `REACT_APP_API_URL` for Android/production.
-3. **Identity:** Profile done; driver identity done (L4/D1). Still to do: customer bookings by the logged-in user (L5) instead of typed phone.
+3. **Identity:** Profile done; driver identity done (L4/D1). Customer bookings by account email (L5) done 2026-12-08.
 4. ~~**Driver pages (D1–D16)**~~ (code done 2026-12-03) → **browser-test** with QA §C after restarting the backend; run the data SQL in §4 Driver. D17 (drivers see booking form) still to decide.
 5. ~~**Admin business pages** (fleet, assignment, confirmation, billing, customers) + UI for all roles~~ (done 2026-12-03) → **browser-test** with QA §D against the restarted backend.
 6. ~~Header login-state links~~ ~~Backend: reject ADMIN on register, hash passwords, JWT + role checks~~ ~~link Driver ↔ User~~ ~~invoice PDF access~~ (done). Backend still: fix DB name `yrdTaxi` + make WhatsApp env vars optional; set `JWT_SECRET`; use `ApiException` in other services (PaymentService still throws RuntimeException → 500).

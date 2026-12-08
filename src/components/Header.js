@@ -80,6 +80,10 @@ function Header() {
 
   const handleLogout = () => {
     clearSession();
+    // Bookings cached in this browser belong to whoever booked them;
+    // don't leave them for the next person who logs in on this device.
+    localStorage.removeItem("yrdBookings");
+    localStorage.removeItem("latestYrdBooking");
     closeMenu();
     navigate("/login", { replace: true });
   };

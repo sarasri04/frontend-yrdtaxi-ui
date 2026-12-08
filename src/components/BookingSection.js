@@ -6,6 +6,12 @@ import { calculateDistance } from "../utils/distance";
 import { Link, useNavigate } from "react-router-dom";
 
 import { createBooking } from "../services/bookingApi";
+import { getRole, getUser, isLoggedIn } from "../services/auth";
+
+// A logged-in customer always books with their account email, so the booking
+// shows up in their own My Bookings / Invoices (the backend enforces this too).
+const accountEmail = () =>
+  isLoggedIn() && getRole() === "CUSTOMER" ? getUser()?.email || "" : "";
 
 
 
@@ -106,7 +112,7 @@ const [loading, setLoading] = useState(false);
     dropLocation: "",
     fullname: "",
     mobile: "",
-    email: "",
+    email: accountEmail(),
     pickupDate: "",
     pickupTime: "",
     returnDate: "",
@@ -1247,6 +1253,8 @@ const handleTrackCab = () => {
               type="email"
               placeholder="your@email.com"
               value={booking.email}
+              readOnly={Boolean(accountEmail())}
+              title={accountEmail() ? "Bookings are linked to your account email" : undefined}
               onChange={handleChange}
             />
           </div>

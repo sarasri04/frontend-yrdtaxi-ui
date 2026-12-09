@@ -161,21 +161,18 @@ function TripCard({ b, onCancel, onPay, onInvoice, busy }) {
 function BookingHistory() {
   const navigate = useNavigate();
   const user = getUser();
-  const email = user?.email || "";
+  const myContact = [user?.phone, user?.email].filter(Boolean).join(" / ");
 
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
+  // Bookings linked to this account, or made with its mobile number or email.
   const load = useCallback(async () => {
-    if (!email) {
-      setLoading(false);
-      return;
-    }
     try {
       const list = await apiGet(
-        `/bookings/customer/email/${encodeURIComponent(email)}`,
+        "/bookings/mine",
         "Could not load your bookings."
       );
       setBookings((Array.isArray(list) ? list : []).sort((a, b) => b.id - a.id));
@@ -184,7 +181,7 @@ function BookingHistory() {
     } finally {
       setLoading(false);
     }
-  }, [email]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -224,7 +221,7 @@ function BookingHistory() {
       <div className="page-head">
         <div>
           <h1>My Bookings</h1>
-          <p>Bookings made with {email || "your account email"}. Updates automatically.</p>
+          <p>Bookings made with {myContact || "your mobile number"}. Updates automatically.</p>
         </div>
         <Link to="/" className="btn btn-primary">
           + Book a ride
@@ -233,12 +230,19 @@ function BookingHistory() {
 
       {notice && <p className={`notice notice-${notice.type}`}>{notice.text}</p>}
 
+      {user?.role === "CUSTOMER" && !user?.phone && (
+        <p className="notice notice-info">
+          Missing a booking? <Link to="/profile">Add your mobile number</Link> to see
+          bookings made with it.
+        </p>
+      )}
+
       {loading ? (
         <p className="empty">Loading your bookings…</p>
       ) : bookings.length === 0 ? (
         <div className="empty-state">
           <h2>No bookings yet</h2>
-          <p>Book a ride with the same email as your account and it will appear here.</p>
+          <p>Book a ride with your mobile number and it will appear here.</p>
           <Link to="/" className="btn btn-primary">
             Book a ride
           </Link>
@@ -261,7 +265,7 @@ function BookingHistory() {
       )}
 
       <p className="muted">
-        Booked with a different email or as a guest? Call YRD TAXI support and we'll help
+        Booked with a different mobile number? Call YRD TAXI support and we'll help
         you with that booking.
       </p>
     </div>

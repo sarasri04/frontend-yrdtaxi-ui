@@ -5,27 +5,31 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import "../styles/invoice.css";
 import { API_BASE, getRole, getUser } from "../services/auth";
+import { normalizeMobile } from "../utils/phone";
 
 const API_URL = `${API_BASE}/api/bookings`;
 
-// Admins see every booking; customers only their own (matched by account email).
+// Admins see every booking; customers only their own (the server decides:
+// linked to their account, or made with their email or verified mobile).
 function bookingsUrlForCurrentUser() {
-  if (getRole() === "ADMIN") return API_URL;
-
-  const email = getUser()?.email;
-  return email ? `${API_URL}/customer/email/${encodeURIComponent(email)}` : null;
+  return getRole() === "ADMIN" ? API_URL : `${API_URL}/mine`;
 }
 
 const sameEmail = (a, b) =>
   String(a ?? "").trim().toLowerCase() !== "" &&
   String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
 
-// Defence in depth: a customer only ever keeps bookings made with their own email,
-// even if the server (or a stale cache) returns more.
+// Bookings cached in this browser may be anyone's: a customer only keeps those
+// made with their own email or mobile.
 function onlyMine(list) {
   if (getRole() === "ADMIN") return list;
-  const email = getUser()?.email;
-  return list.filter((b) => sameEmail(b.customerEmail ?? b.email, email));
+  const user = getUser();
+  const myPhone = normalizeMobile(user?.phone);
+  return list.filter(
+    (b) =>
+      sameEmail(b.customerEmail ?? b.email, user?.email) ||
+      (myPhone && normalizeMobile(b.customerPhone ?? b.mobile ?? b.phone) === myPhone)
+  );
 }
 
 // Bookings saved in this browser are shared by everyone who used it (guests and
@@ -169,13 +173,7 @@ function InvoicePage() {
     const localBookings = onlyMine(readLocalBookings());
 
     try {
-      const url = bookingsUrlForCurrentUser();
-
-      if (!url) {
-        throw new Error("No account email available for booking lookup");
-      }
-
-      const response = await axios.get(url);
+      const response = await axios.get(bookingsUrlForCurrentUser());
       const data = response.data;
 
       const serverBookings = Array.isArray(data)
@@ -201,7 +199,8 @@ function InvoicePage() {
         merged.set(key, normalized);
       });
 
-      onlyMine(serverBookings).forEach((booking, index) => {
+      // Already only this customer's (server-side check).
+      serverBookings.forEach((booking, index) => {
         const normalized = normalizeBooking(booking, index);
         const key = String(normalized.bookingId);
         merged.set(key, normalized);

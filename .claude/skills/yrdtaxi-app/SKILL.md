@@ -83,18 +83,14 @@ src/
     ui/Modal.js, ui/StatusPill.js   dialog (Esc/backdrop closes) and status badge
     BookingSection.js main booking form on Home (estimate → create booking → /payment)
     HeroSection, Features, Tariffs, RoutesSection, Footer   home page sections
-    WhatsAppTrackingButton.js  used in BookingHistory
-    -- UNUSED (not imported anywhere): BookingForm, RouteMap, LiveDriverMap,
-       TrackingComponent, PaymentComponent, RatingComponent, InvoiceComponent,
-       Navbar, DriverCard, TripCard, FareEstimate
+    (unused components/services/utils, unused CSS and npm packages deleted 2026-12-09 —
+     every file under src/ is now imported somewhere; keep it that way)
   pages/              one file per route (see §4)
   services/           auth.js (session, API_BASE, auth header + 401 interceptors — USE THIS
                       for any auth logic); api.js (apiGet/apiPost/apiPut/apiDelete with readable
                       errors, downloadInvoicePdf with token); adminApi.js (all admin calls);
-                      bookingApi.js, paymentApi.js (used); driverApi.js (all driver
-                      calls, uses API_BASE + axios); AuthService, BookingService,
-                      DriverService, RouteService, paymentApi, analyticsApi, socketService (all unused)
-  data/               locations.js, routesData.js (static location/route lists)
+                      bookingApi.js; driverApi.js (all driver calls, uses API_BASE + axios)
+  data/               locations.js (static location list)
   utils/              distance / fare helpers; driverTrip.js (driver status labels, active-trip
                       check, driverShare = fare − tolls); booking.js (formatMoney/formatDateTime,
                       STATUS_INFO labels+colours, isPaid, carLabel, whatsappLink,
@@ -124,15 +120,15 @@ All three are removed together by `clearSession()` (logout, 401, expired JWT).
 
 | Area | Who can open it |
 |---|---|
-| `/`, `/about`, `/contact`, `/calculate`, `/payment`, `/payment-success`, `/success`, `/login`, `/register` | everyone (guest booking + payment stays open) |
+| `/`, `/about`, `/contact`, `/calculate`, `/payment`, `/payment-success`, `/login`, `/register` | everyone (guest booking + payment stays open) |
 | `/profile` | any logged-in user |
 | `/booking-history`, `/invoice`, `/rating` | CUSTOMER, ADMIN |
 | `/driver/*` | DRIVER |
 | `/admin/*` | ADMIN |
 
-Login flow: `/login` → `POST /api/auth/login` `{ email, password }` → expects `{ role, token?, name?, email?, ... }` → `saveSession` → redirect (`ADMIN` → `/admin/dashboard`, `DRIVER` → `/driver/dashboard`, else `/`). Already-logged-in users visiting `/login` are redirected home.
+Login flow: `/login` → `POST /api/auth/login` `{ email (= email or mobile), password }` → expects `{ role, token?, name?, email?, ... }` → `saveSession` → redirect (`ADMIN` → `/admin/dashboard`, `DRIVER` → `/driver/dashboard`, else `/`). Already-logged-in users visiting `/login` are redirected home.
 
-Register: `POST /api/auth/register` `{ name, email, password, role }`; role is limited to CUSTOMER or DRIVER in the UI **and** in the request payload; password ≥ 6 chars.
+Register (2026-12-09): `POST /api/auth/register/send-otp {phone}` → 6-digit code by SMS, then `POST /api/auth/register { name, phone, otp, password, role, email? }`. **Mobile required + OTP-verified, email optional.** Role CUSTOMER or DRIVER only (UI and server); password ≥ 6. Login accepts **mobile or email** in the `email` field.
 
 Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-scripts test --watchAll=false src/auth.test.js`.
 
@@ -151,7 +147,7 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 | L10 | 🟡 Medium | No Login/Register in desktop nav; sidebar showed everything | ✅ Fixed — links depend on login state & role; Driver Profile now → `/profile` |
 | L11 | 🟡 Medium | `[object Object]` errors | ✅ Fixed — inline error message |
 | L12 | 🟢 Low | No loading state / no Register link | ✅ Fixed (forgot-password and show-password still not built) |
-| L13 | 🟢 Low | No phone on register; accounts not linked to bookings | ❌ Open — needs backend field |
+| L13 | 🟢 Low | No phone on register; accounts not linked to bookings | ✅ Fixed 2026-12-09 — see "Customer profiles (mobile)" below |
 
 ### Backend auth (`../yrdtaxi-backend`, Spring Boot 4, Java 17, port 8081, PostgreSQL `yrdtaxi`)
 - Code: `controller/AuthController.java`, `config/PasswordConfig.java` (BCrypt `PasswordEncoder` bean via `spring-security-crypto` only — **no** Spring Security filter chain, endpoints are not locked).
@@ -164,6 +160,17 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 - **Role checks:** `security/JwtAuthInterceptor.java` (registered in `config/AuthWebConfig.java` for `/api/**`) enforces **`security/AccessRules.java`** — one table: PUBLIC (auth, guest booking create, payment create-order/verify/bank-transfer, bank-details GET, coupon apply, routes GET, ratings/driver location GET, invoice PDF), CUSTOMER+ADMIN (`/bookings/customer/**`, cancel, invoice JSON, POST ratings), DRIVER+ADMIN (driver bookings/earnings/online/location, booking accept/reached/verify-otp/start/complete). **Anything not listed is ADMIN-only** — add a rule when adding a non-admin endpoint. 401 = not logged in / bad token; 403 = wrong role. Not Spring Security (that was removed in commit `dfe210f`); OPTIONS preflight passes through.
 - Controllers can read the caller with `AuthUser.from(request)`. Used by `GET /api/bookings/customer/email/{email}` — customers may only query their own email (admins any).
 - **Driver ownership (2026-12-03):** `Driver.userId` (column `user_id`, unique, hidden from JSON) links a driver record to a `users` row. `DriverService.getOwnedDriver/checkOwner` and `BookingService.getDriverTrip` make a DRIVER caller only touch their own record and trips assigned to them (ADMIN may use any) → 403 otherwise.
+- **Jackson 3 (Spring Boot 4) gotcha (fixed 2026-12-09):** never put `@AllArgsConstructor` (or another all-fields constructor) on an entity/DTO that is read from request JSON. Jackson 3 then builds it through that constructor and passes `null` for every missing field, so primitive `double`/`int` fields fail with "Cannot map null into type double". `Booking` had it and booking creation failed; guarded by `BookingJsonTest`.
+- **Customer profiles (mobile), 2026-12-09:** one `users` row (role CUSTOMER) per mobile; `users.phone` = 10 digits, unique (`util/PhoneNumbers.normalize`, same rule in frontend `utils/phone.js`).
+  - Guest's first booking → `CustomerProfileService.attachCustomer` creates a profile **without password** (can't log in). Later bookings with the same mobile reuse it; an email that belongs to another profile/mobile → 409. A booking never sets a mobile on an account that has a password (only OTP does). Driver/admin mobiles/emails are never used as customer profiles.
+  - `bookings.customer_user_id` (`@JsonIgnore`, server-set) links a booking to its profile. Logged-in customer: booking is theirs, email forced to account email.
+  - Register with a mobile that has a guest profile → **takes it over** (name/email/password replaced by the verified owner's) instead of a duplicate; mobile with a password → 409 "log in".
+  - `GET /api/customers/lookup?phone=` (PUBLIC) → `{found, name, maskedEmail}` (falls back to the latest old booking). Booking form autofills name, shows the email masked + "Use a different email"; it then sends a blank email and the server uses the one on file.
+  - Ownership = `AuthUser.canAccessBooking(booking)`: profile id, account email (`ownsEmail`) or the JWT `phone` claim (only verified mobiles). `GET /api/bookings/mine` (My Bookings, Invoices) uses the same rule.
+  - OTP: `OtpService` makes and checks the code (in memory, lost on restart; 5 min, 5 tries, 30 s resend). **SMS via MSG91** (`OtpSmsSender`, 2026-12-10): `POST https://control.msg91.com/api/v5/otp?template_id=…&mobile=91XXXXXXXXXX&otp=…`, header `authkey`; MSG91 answers HTTP 200 even on errors, so only `"type":"success"` counts. Failure → 502 "We couldn't send the SMS…" and the code is discarded (retry allowed at once). Env vars **`MSG91_AUTH_KEY`**, **`MSG91_OTP_TEMPLATE_ID`** (DLT-approved OTP template containing `
+  - Rate limits (`security/RateLimiter`, in memory, 429 "Too many requests. Please try again in N minutes."): lookup 10/min + 60/hour per client address; send-otp 10/hour per address (every attempt counts) + 5/hour and 10/day per mobile. Client address = `getRemoteAddr()` (X-Forwarded-For is ignored because it can be faked) — behind a proxy/load balancer set `server.forward-headers-strategy` or every customer shares one limit. Counters reset on restart and aren't shared across instances.
+  - Old email-only accounts (2026-12-10): Profile page "Add your mobile number" (My Bookings links to it) → `POST /api/account/phone/send-otp {phone}` then `PUT /api/account/phone {phone, otp}` (`AccountController` → `AccountService`, CUSTOMER, same rate limits as registration). Also **change** (2026-12-10): Profile "Change" → needs `currentPassword` (403 if wrong, checked before any SMS) + code to the new number; same number → 400; limit 10/hour per account on both calls (`ACCOUNT_PHONE_PER_USER_HOUR`, caps password guessing). On change, old bookings found only through the old number (no profile link) are linked to the account first. Other devices keep the old phone claim in their token until it expires (24 h). Another real account's mobile → 409. If a guest profile has that mobile, its bookings move to the account and the guest profile is deleted. Returns account + **new token** (carries the phone claim) → frontend `saveSession`.
+  - Not built: backfilling profiles for old guest bookings (they are still found by mobile).
 - **Errors:** `exception/ApiException` (+ `ApiExceptionHandler`) returns `{ "message": "..." }` with 400/403/404/409. Only used by the driver/booking code so far; other `RuntimeException`s still give Spring's default 500.
 - ⚠ Still open: WebSocket `/ws` is not authenticated; CORS allows only `http://localhost:3000`. Ownership rule for customers = `AuthUser.canAccessBooking(booking.customerEmail)` (admins always true) — use it for any new per-booking customer endpoint.
 - **Invoice PDF (fixed 2026-12-03):** `GET /api/bookings/{id}/invoice/pdf` is CUSTOMER+ADMIN; a customer only gets bookings whose `customerEmail` equals their login email (else 403). Frontend downloads it with the token via `downloadInvoicePdf()` in `services/api.js` (never `window.open`). Guests are asked to log in.
@@ -183,7 +190,6 @@ Tests: `src/auth.test.js` (guards, token header, 401 handling) — `npx react-sc
 | `/calculate` | CalculatePage (fare + coupon + confirm) | `GET /api/coupons/apply`, `POST /api/bookings` | ⚠ needs `location.state`; nothing in the app navigates here → orphan page |
 | `/payment` | PaymentPage (Razorpay + bank transfer) | `/api/bank-details`, `/api/payments/create-order`, `/verify`, `/bank-transfer` | *(unverified)* |
 | `/payment-success` | PaymentSuccessPage — success / "submitted for verification" (bank transfer), invoice PDF if logged in, else "Log in to track" | invoice PDF | *(unverified)* |
-| `/success` | SuccessPage | — | ⚠ only reached from unused PaymentComponent |
 | `/booking-history` 🔒 "My Bookings" | loads bookings for the **login email** automatically (15 s refresh); "Upcoming & active" + "Past" trip cards with progress steps (Booked → Driver → At pickup → On trip → Completed → Paid), assigned car, driver call/WhatsApp, ride OTP, Pay, invoice PDF, rate, cancel (REQUESTED/DRIVER_ASSIGNED/ACCEPTED, unpaid only); phone search removed (bookings with another email/guest → call support) | `/api/bookings/customer/email/{email}`, `/cancel`, `/invoice/pdf` | *(unverified)* |
 | `/invoice` 🔒 | InvoicePage (print/PDF) | ADMIN: `GET /api/bookings`; CUSTOMER: `GET /api/bookings/customer/email/{account email}`; merged with localStorage | *(unverified)*; only bookings made with the **same email as the account** show from the server. Fixed crash when a booking has a driver object (2026-12-03) |
 | `/rating` 🔒 | RatingPage — star picker + review; empty state links to My Bookings | `POST /api/ratings` | *(unverified)* |
@@ -272,15 +278,11 @@ All admin pages use `AdminLayout` (side nav: Dashboard, Bookings, Drivers & Cars
 
 ## 5. Other known issues
 
-- **API URL:** all used pages now use `API_BASE` (fixed 2026-12-03). `localhost` remains only in **unused** files (`PaymentComponent`, `RatingComponent`, `analyticsApi`, `AuthService`, `DriverService`, `RouteService`, `socketService`) and the default in `auth.js`. Set `REACT_APP_API_URL` in `.env` for Android/production.
-- Port mismatch: `DriverService.js`, `socketService.js`, `RatingComponent.js` use **8080** (currently unused, but live tracking via WebSocket would hit the wrong port).
-- `BookingService.js` imports `./api`, which doesn't exist (unused, so build passes).
+- **API URL:** all used pages now use `API_BASE` (fixed 2026-12-03). `localhost` remains only as the default in `auth.js`. Set `REACT_APP_API_URL` in `.env` for Android/production.
 - ~~Header "Download App" 404 links~~ — removed from the header 2026-12-03 (no APK published yet).
 - Footer "Tariff" pointed at missing `/tariff` → now `/#tariff`; Login/Register links hidden when logged in.
-- `react-i18next` is used but i18next is never initialised; no translations exist.
-- Live driver tracking (`LiveDriverMap`, `TrackingComponent`) and Google Maps (`BookingForm`, key is `"YOUR_GOOGLE_MAP_KEY"`) are not wired into any page.
+- Live driver tracking and Google Maps were never wired in; the unused code and packages (stomp/sockjs, @react-google-maps/api) were deleted 2026-12-09 — build them fresh if needed.
 - Header brand text has a stray quote: `TrustedRide"` (`Header.js:94`).
-- Empty stray file named `{` in project root.
 - `npm audit`: 71 vulnerabilities (5 critical), mostly via `react-scripts`.
 
 ---
@@ -399,4 +401,4 @@ Restart the backend first (new columns + `/api/admin/*`).
 5. ~~**Admin business pages** (fleet, assignment, confirmation, billing, customers) + UI for all roles~~ (done 2026-12-03) → **browser-test** with QA §D against the restarted backend.
 6. ~~Header login-state links~~ ~~Backend: reject ADMIN on register, hash passwords, JWT + role checks~~ ~~link Driver ↔ User~~ ~~invoice PDF access~~ (done). Backend still: fix DB name `yrdTaxi` + make WhatsApp env vars optional; set `JWT_SECRET`; use `ApiException` in other services (PaymentService still throws RuntimeException → 500).
 6b. Ideas not built: automatic WhatsApp sending via the WhatsApp Business API (today the admin presses Send), customer phone on register (L13), live GPS tracking on the map.
-7. Cleanup: delete unused components/services, stray `{` file, hard-coded driver list; fix lint warnings.
+7. ~~Cleanup: unused files, stray `{` file, hard-coded driver list, lint warnings~~ (done 2026-12-08/09). Tests: 16/16 incl. `App.test.js` smoke test (TextEncoder polyfill in `setupTests.js` for jspdf).

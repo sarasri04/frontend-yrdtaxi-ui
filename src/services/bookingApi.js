@@ -36,3 +36,11 @@ export const createBooking = async (bookingData) => {
   }
 };
 
+// Booking-form autofill: { found, name, maskedEmail } for a 10-digit mobile.
+export const lookupCustomer = async (phone) => {
+  const response = await axios.get(`${API_BASE}/api/customers/lookup`, {
+    params: { phone },
+  });
+  return response.data;
+};
+

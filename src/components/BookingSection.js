@@ -5,13 +5,16 @@ import locations from "../data/locations";
 import { calculateDistance } from "../utils/distance";
 import { Link, useNavigate } from "react-router-dom";
 
-import { createBooking } from "../services/bookingApi";
+import { createBooking, lookupCustomer } from "../services/bookingApi";
 import { getRole, getUser, isLoggedIn } from "../services/auth";
+import { normalizeMobile } from "../utils/phone";
 
-// A logged-in customer always books with their account email, so the booking
-// shows up in their own My Bookings / Invoices (the backend enforces this too).
-const accountEmail = () =>
-  isLoggedIn() && getRole() === "CUSTOMER" ? getUser()?.email || "" : "";
+// Logged-in customer: their details are filled in, and the booking always goes
+// to their account (the backend enforces this too).
+const customerAccount = () =>
+  isLoggedIn() && getRole() === "CUSTOMER" ? getUser() || null : null;
+
+const accountEmail = () => customerAccount()?.email || "";
 
 
 
@@ -30,11 +33,16 @@ const [loading, setLoading] = useState(false);
 
 
 
+  // Guest typed a mobile we know: the email on file, shown masked (ra***@gmail.com).
+  // The booking is sent with a blank email and the server uses the one on file.
+  const [emailOnFile, setEmailOnFile] = useState(null);
+  const [welcomeName, setWelcomeName] = useState("");
+
   const [booking, setBooking] = useState({
     pickupLocation: "",
     dropLocation: "",
-    fullname: "",
-    mobile: "",
+    fullname: customerAccount()?.name || "",
+    mobile: customerAccount()?.phone || "",
     email: accountEmail(),
     pickupDate: "",
     pickupTime: "",
@@ -227,6 +235,33 @@ if (tripType === "ROUND") {
       localStorage.removeItem("bookingData");
     }
   }, []);
+
+  // Guests: once a full mobile number is typed, fill in the details we have
+  // for it (name + masked email). Logged-in customers already have theirs.
+  const lookupMobile = normalizeMobile(booking.mobile);
+  useEffect(() => {
+    setEmailOnFile(null);
+    setWelcomeName("");
+
+    if (!lookupMobile || customerAccount()) return undefined;
+
+    let cancelled = false;
+    lookupCustomer(lookupMobile)
+      .then((found) => {
+        if (cancelled || !found?.found) return;
+        setWelcomeName(found.name || "");
+        setBooking((prev) => ({
+          ...prev,
+          fullname: prev.fullname.trim() ? prev.fullname : found.name || "",
+        }));
+        if (found.maskedEmail) setEmailOnFile(found.maskedEmail);
+      })
+      .catch(() => {}); // autofill is optional: the customer can type everything
+
+    return () => {
+      cancelled = true;
+    };
+  }, [lookupMobile]);
 
   useEffect(() => {
     const handleCarSelect = (e) => {
@@ -431,8 +466,8 @@ const handlePayNow = async () => {
       return;
     }
 
-    if (!booking.mobile?.trim()) {
-      alert("Please enter mobile number.");
+    if (!normalizeMobile(booking.mobile)) {
+      alert("Please enter a valid 10-digit mobile number.");
       return;
     }
 
@@ -478,10 +513,11 @@ const handlePayNow = async () => {
         booking.fullname.trim(),
 
       customerPhone:
-        booking.mobile.trim(),
+        normalizeMobile(booking.mobile),
 
+      // Blank while the masked "email on file" is shown: the server fills it in.
       customerEmail:
-        booking.email?.trim() || "",
+        emailOnFile ? "" : booking.email?.trim() || "",
 
       pickupDate: booking.pickupDate,
 
@@ -937,6 +973,8 @@ const handleTrackCab = () => {
               <label>Mobile</label>
               <input
                 name="mobile"
+                type="tel"
+                inputMode="tel"
                 placeholder="10-digit number"
                 value={booking.mobile}
                 onChange={handleChange}
@@ -944,17 +982,45 @@ const handleTrackCab = () => {
             </div>
           </div>
 
+          {welcomeName && (
+            <p className="booking-welcome" role="status">
+              Welcome back{welcomeName ? `, ${welcomeName}` : ""}! We filled in your details.
+            </p>
+          )}
+
           <div className="form-field">
-            <label>Email</label>
-            <input
-              name="email"
-              type="email"
-              placeholder="your@email.com"
-              value={booking.email}
-              readOnly={Boolean(accountEmail())}
-              title={accountEmail() ? "Bookings are linked to your account email" : undefined}
-              onChange={handleChange}
-            />
+            <label>Email{accountEmail() ? "" : " (optional)"}</label>
+            {emailOnFile ? (
+              <>
+                <input
+                  type="text"
+                  value={emailOnFile}
+                  readOnly
+                  aria-label="Email on file"
+                  title="The email we have for this mobile number"
+                />
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setEmailOnFile(null);
+                    setBooking((prev) => ({ ...prev, email: "" }));
+                  }}
+                >
+                  Use a different email
+                </button>
+              </>
+            ) : (
+              <input
+                name="email"
+                type="email"
+                placeholder="your@email.com"
+                value={booking.email}
+                readOnly={Boolean(accountEmail())}
+                title={accountEmail() ? "Bookings are linked to your account email" : undefined}
+                onChange={handleChange}
+              />
+            )}
           </div>
 
           <div className="form-row">

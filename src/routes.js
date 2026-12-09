@@ -6,7 +6,6 @@ import Home from "./pages/Home";
 import About from "./pages/About";
 import CalculatePage from "./pages/CalculatePage";
 import Contact from "./pages/Contact";
-import SuccessPage from "./pages/SuccessPage";
 import BookingHistory from "./pages/BookingHistory";
 import ProfilePage from "./pages/ProfilePage";
 import InvoicePage from "./pages/InvoicePage";
@@ -48,7 +47,6 @@ function RoutesPage() {
       <Route path="/about" element={<About />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/calculate" element={<CalculatePage />} />
-      <Route path="/success" element={<SuccessPage />} />
       <Route path="/payment" element={<PaymentPage />} />
       <Route path="/payment-success" element={<PaymentSuccessPage />} />
       <Route path="/login" element={<Login />} />

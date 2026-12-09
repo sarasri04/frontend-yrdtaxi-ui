@@ -57,7 +57,7 @@ function Login() {
       navigate(from && from !== "/login" ? from : home, { replace: true });
     } catch (err) {
       console.error(err);
-      setError(getErrorMessage(err, "Invalid email or password."));
+      setError(getErrorMessage(err, "Invalid mobile/email or password."));
     } finally {
       setLoading(false);
     }
@@ -89,9 +89,9 @@ function Login() {
 
         <form onSubmit={loginUser}>
           <input
-            type="email"
-            placeholder="Email"
-            autoComplete="email"
+            type="text"
+            placeholder="Mobile number or email"
+            autoComplete="username"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
